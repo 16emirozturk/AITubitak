@@ -1,0 +1,80 @@
+# v3.4.0 — LLM entegrasyonu, kırmızı alarm, PDF dili, gizlilik mimarisi
+
+## Harici yapay zekâ (isteğe bağlı)
+- `llm_analiz.py`: Google Gemini veya Groq (yalnızca standart kütüphane `urllib`; yeni bağımlılık yok).
+- Secrets `[ai]` bölümü ve geçerli anahtar yoksa **kapalı**; hiçbir veri dışarı gitmez.
+- Servise yalnızca **maskelenmiş** metin + 4 form cevabı gider. Takip kodu, saat, ad, sınıf, cihaz/IP gitmez. Anahtar yalnızca istek başlığındadır; arayüzde ve günlükte gösterilmez.
+- Üretilenler: risk puanı (1-10), 1-2 cümlelik özet, spam/şaka/test etiketi. Çıktı doğrulanır (puan sınırlanır, uzunluk sınırı, özet tekrar maskelenir).
+- **Yumuşak geçiş:** anahtar yok / ağ kopuk / kota / bozuk yanıt → yerel kural motoru. 3 ardışık hatadan sonra 2 dk istek atılmaz (devre kesici). Zaman aşımı 8 sn.
+- **Güvenlik tabanı:** yerel puan ≥7 ise yapay zekâ puanı bunun altına indiremez. Risk kelimesi, acil destek, "devam ediyor", Tehdit/Fiziksel zorbalık türü veya sık tekrar varsa kayıt, model "spam" dese de karantinaya girmez (komut enjeksiyonuna karşı da).
+- Şema v5: `ai_kaynagi` sütunu (boş = yerel). Kayıt kartı ve geçmiş hangi motorun kullandığını gösterir.
+- Yeni bildirim sayfası, yapay zekâ açıkken öğrenciyi bilgilendirir.
+
+## Panel
+- **Kırmızı alarm banner'ı:** açık, karantinada olmayan, risk puanı ≥8 kayıt varsa Bildirim inceleme sayfasının en üstünde yanıp sönen uyarı (en yüksek 5 kod). Sonuçlandırılınca kalkar.
+- 3 sekme (Acil / Genel / Spam-Karantina) v3.3'teki gibi; karantina sayacı istatistiğe "filtrelenen veri" olarak girer.
+
+## PDF
+- PDF proje raporu sayfasında **Rapor dili (Türkçe / English)** seçimi; dosya adı dile göre.
+
+## Gizlilik ve güvenlik mimarisi sayfası
+- Herkese açık yeni sayfa: sıfır profil ilkesi, veri yolculuğu, güvenlik önlemleri, yapay zekâ ve veri, sınırlar. Yapay zekânın o an açık/kapalı olduğunu gösterir.
+- Yalnızca gerçekte uygulananlar yazıldı. **"Veriler şifreli saklanıyor" ifadesi KULLANILMADI**: SQLite dosyası uygulama tarafından şifrelenmiyor; sayfa bunu açıkça belirtir.
+
+## Testler
+164 otomatik test geçti (32 yeni). LLM testleri **sahte ağ çağrısıyla** yapıldı: Gemini/Groq'a gerçek istek atılmadı, gerçek anahtarla denenmedi, model adları ve yanıt biçimi canlı doğrulanmadı. Yapılmayanlar: canlı API testi, gerçek tarayıcı/mobil görsel test, PDF'in İngilizce görsel kontrolü.
+
+## v3.4.1
+- "Gizlilik ve güvenlik mimarisi" sayfasına yöneticiye özel **Yapay zekâ bağlantısını test et** düğmesi: sentetik cümleyle servisi dener, başarısızsa nedeni (HTTP kodu/Google mesajı; anahtar gizli) gösterir. Çağrı hatalarının nedeni artık görülebilir.
+
+## v3.4.2
+- Yapay zekâ açıkken çağrı başarısız olursa kayıt kartı "Son hata" nedenini gösterir ve işlem geçmişine "Yapay zekâ çağrısı başarısız" yazılır.
+- Gemini 2.5 Flash için düşünme kapatıldı (hızlı yanıt), zaman aşımı 8 sn'den 20 sn'ye çıkarıldı, çıktı sınırı eklendi.
+- Model "spam" dese de form cevapları (Tehdit türü, acil destek vb.) nedeniyle karantinaya alınmayan kayıtlarda neden puan nedenlerinde yazılır.
+
+## v3.5.0
+- **Spam kararı artık forma değil METNE bağlı:** formda Tehdit / acil destek / devam seçilse bile anlamsız metin karantinaya girer (kötü niyetli kullanıcı formu rastgele işaretleyebilir). Metinde risk işareti varsa kayıt asla karantinaya girmez. Karantinada "acil/devam" işaretli kayıt varsa panelin üstünde ve karantina sekmesinde uyarı çıkar.
+- Gemini: güvenlik filtresi sınıflandırma için kapatıldı (tehdit içeren metin boş dönmesin), model yoksa (404) yedek modele geçiş, boş/engellenen yanıtın nedeni görünür. Model komutu spam tanımını netleştirdi ve form cevaplarının spam kararını değiştirmediğini söylüyor.
+- **PDF:** risk dağılımı, yüksek riskli açık kayıt, analiz yöntemi (yapay zekâ / kural) tabloları; başlık-tablo sayfa bölünmesi düzeltildi; alt bilgi "Güvenli Okul"; İndirme düğmesi artık oturumda kalıyor (tıklayınca kaybolmuyor). Bütün diller için üretim ve görsel kontrol yapıldı (TR, EN, AR).
+- Tarama: 7 dil x 3 rol x 21 sayfa = 441 sayfa yüklemesi, 0 hata.
+- 171 otomatik test.
+
+## v3.5.1
+- Gerçek hata ("read operation timed out") üzerine: tek deneme 12 sn, bildirim başına toplam 32 sn bütçe; zaman aşımı/404/429/5xx durumunda sıradaki modele geçilir (2.5-flash → 2.5-flash-lite → 2.0-flash → flash-latest). Çalışan model hatırlanır. Yetki hatasında (403/400 anahtar) diğer modeller denenmez.
+- "Yapay zekâ bağlantısını test et" artık zincirdeki her modeli sırayla dener ve süreyle birlikte satır satır raporlar.
+
+## v3.6.0
+- **Bildirim gönderimi artık yapay zekâyı beklemez.** Kayıt önce yerel analizle anında yazılır ve takip kodu hemen gösterilir; yapay zekâ çağrısı arka plan iş parçacığında çalışır, bitince risk puanı/özet/spam durumu güncellenir. (Önceki sürümde Gemini zaman aşımına uğrayınca form 30+ sn donuyor, kullanıcı tekrar basınca takip kodu görünmeden "günlük hak doldu" mesajı çıkıyordu.)
+- Arka plan işi, yetkilinin elle verdiği karantina kararına dokunmaz; başarısızlıkta yerel analiz kalır ve geçmişe neden yazılır. Kayıt kartı "yapay zekâ analizi sürüyor" bilgisini gösterir.
+- Gemini tek deneme 25 sn, toplam 90 sn; bağlantı testi önce anahtarı ve erişilebilir modelleri listeler (ListModels), sonra modelleri süreleriyle dener.
+- 177 otomatik test.
+
+## v3.6.1
+- Yerel spam kuralına "spam" kelimesi eklendi; anahtar kelimeli kısa metin sınırı 6 yerine 8 sözcük. ("şaka" bilinçli olarak eklenmedi: zorbalık anlatımlarında geçer.)
+
+## v3.7.0
+- **Varsayılan yapay zekâ sağlayıcısı Groq** (`llama-3.3-70b-versatile`; yedek: `llama-3.1-8b-instant`, `openai/gpt-oss-20b`, `gemma2-9b-it`). `saglayici` boşsa groq kullanılır. Gemini isteğe bağlı olarak desteklenmeye devam eder.
+- Tüm isteklere açık bir `User-Agent` eklendi (Cloudflare arkasındaki servisler `Python-urllib` kullanıcı aracısını engelleyebilir).
+- Groq bağlantı testi, anahtarın erişebildiği modelleri listeler ve çalışan modeli süreyle gösterir.
+- Gizlilik sayfası, örnek secrets ve README Groq'a göre güncellendi.
+- Testler: 180 geçti. Groq'a GERÇEK istek atılmadı (test ortamı api.groq.com'a erişemiyor); istek biçimi Groq'un OpenAI uyumlu belgelerine göre yazıldı ve sahte yanıtla test edildi.
+
+## v3.8.0 — Tam denetim
+Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç durum metniyle fuzz testi ve 7 dil x rol x sayfa tüm-düğme tıklama taramasıyla denetlendi. Bulunan ve düzeltilenler:
+- **Performans (ciddi):** Türkçe dışındaki her dilde çeviri, her metin için ~1000 regex'i yeniden derliyordu; bir sayfa 3 sn'den uzun sürüyordu. Desenler artık bir kez derlenip önbelleğe alınıyor: sayfa yükü 2,8 sn → 0,14 sn, test süresi 100 sn → 15 sn.
+- **Kişisel veri maskeleme:** boşluk/nokta ile yazılan T.C. no ("TC: 100 000 001 46"), "kimlik no ..." gibi anahtar kelimeli 11 haneli sayılar (sağlama geçmese de) ve 16 haneli kart numaraları (Luhn) artık maskeleniyor. Bu metin harici yapay zekâya gittiği için önemliydi.
+- **Streamlit uyumu:** kaldırılan `use_container_width` yerine `width="stretch"`; requirements `streamlit>=1.50`.
+- **İndirme düğmeleri:** SQLite yedeği indirme düğmesi, tıklayınca kayboluyordu; PDF'teki gibi oturumda kalıcı yapıldı.
+- **Takip kodu:** başarı kartında "Kodu dosya olarak kaydet" düğmesi ve "yenilersen gösterilemez" uyarısı; kota ekranında "kod kaybolursa yeniden oluşturulamaz" notu.
+- **Yapay zekâ:** saatlik çağrı sınırı (300; kota/kötüye kullanım koruması); uygulama kapanınca "bekliyor" kalan kayıtlar açılışta yerel analize döner.
+- 200 otomatik test.
+
+## Bilinen eksikler (dürüst liste)
+- DE/FR/ES/AR/AZ dillerinde ~490 metnin çevirisi yok; İngilizce yedekle görünüyor. Türkçe ve İngilizce tam.
+- Gerçek tarayıcıda ve mobilde görsel test yapılmadı; yalnızca AppTest.
+- Groq/Gemini ile canlı çağrı test edilemedi.
+- Veritabanı dosyası uygulama tarafından şifrelenmez (barındırma ortamına bağlı).
+- Bildirim listesi en yeni 5000 kaydı gösterir.
+
+## v3.8.1
+- **PDF dili hatası:** `fonts/` klasörü sunucuya yüklenmediyse (GitHub yüklemesinde atlanmışsa) seçilen dil ne olursa olsun PDF İngilizce üretiliyordu. Artık seçilen dil korunur (Türkçe seçilirse Türkçe, ç/ş/ğ sadeleştirilerek), sayfada yazı tipi uyarısı çıkar. `packages.txt` (fonts-dejavu-core) eklendi: Streamlit Cloud sistem yazı tipini kendisi kurar.
