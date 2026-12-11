@@ -1,0 +1,2 @@
+# AITubitak
+guvenli-okul
