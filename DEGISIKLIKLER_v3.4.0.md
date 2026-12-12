@@ -147,3 +147,8 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 ## v3.20.0
 - **Ortak Yönetici hesabı artık isteğe bağlı**: Secrets'ta `[hesaplar.yonetici]` bölümü hiç yoksa (veya tamamen boşsa) yalnızca öğretmen hesapları + Kurucu ile çalışır. Kurucu hesabı hâlâ zorunludur (acil durum girişi). Yarım tanımlı Yönetici bölümü (yalnızca username veya yalnızca password_hash) eskisi gibi hata verir.
 - Yönetici bölümü yokken: güvenlik kontrol listesinde "Yönetici iki adımlı doğrulama" satırı çıkmaz, iki adımlı kurulum ekranında yalnızca Kurucu seçilir, hiç Yönetici/öğretmen tanımlı değilse Yönetici girişi açıklayıcı hata verir.
+
+## v3.21.0
+- Yönetici/öğretmen izleme artık **önleyici çalışma kayıtlarını** (başlık, sorumlu, birim, açıklama) da kapsar. Yerel sezgi (ücretsiz, anında) anlamsız harf yığınlarını (klavye vuruşu, "Hdshhaa", "Fjcjcjcj") yakalar; kayıt kırmızı uyarı olarak Öğretmen hesapları sayfasında ve Kurucu panelinin üstünde görünür. Anlamsız **inceleme notları** da yakalanır.
+- Yapay zekâ taraması notlara ek olarak bu çalışma kayıtlarını da (maskelenmiş) değerlendirir; yönerge anlamsız/deneme metnini de uygunsuz sayar. Öğrenci bildirim metinleri yine gönderilmez.
+- Sınırlar: sezgi Türkçe için ayarlıdır; 5+ ardışık ünsüzlü yabancı kelimeler (ör. "Strengths") yanlış alarm verebilir. Kayıtlar silinmez, yalnızca Kurucu'ya uyarı çıkar.
