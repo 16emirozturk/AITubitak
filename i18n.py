@@ -3091,6 +3091,36 @@ for _k, _v in _V314_EN.items():
     CATALOG.setdefault(_k, _v)
 
 
+_V316_EN = {
+    "Aktif oturumlar": "Active sessions",
+    "Son 30 dakikada etkinlik gösteren yönetici ve kurucu oturumları. Bir oturumu kapatınca o kişi bir sonraki işleminde çıkış yapılır.": "Admin and founder sessions active in the last 30 minutes. When you close a session, that person is signed out on their next action.",
+    "Şu an kayıtlı aktif oturum yok.": "No active session is recorded right now.", "bu oturum": "this session", "Giriş": "Sign-in", "Son etkinlik": "Last activity", "Kapat": "Close",
+    "Günlük bütünlüğü: sağlam.": "Log integrity: intact.", "kayıt mühürlü": "records sealed", "eski kayıt mühürsüz": "older records unsealed",
+    "Günlükte henüz kayıt yok.": "There are no log entries yet.", "Günlük bütünlüğü BOZULMUŞ: ": "Log integrity BROKEN: ", "ilk sorunlu satır no": "first problem row no.",
+    "Bu satır veya öncesindeki bir satır değiştirilmiş.": "This row, or a row before it, was modified.",
+    "Mühürsüz satır araya eklenmiş.": "An unsealed row was inserted.",
+    "Mühür anahtarı (Secrets) değişmiş; eski kayıtlar doğrulanamıyor.": "The seal key (Secrets) has changed; older records cannot be verified.",
+    "Son kayıtlar silinmiş olabilir (kayıtlı son mühür tutmuyor).": "The latest records may have been deleted (the stored last seal does not match).",
+    "Mühür, değişikliği engellemez; sonradan yapılan bir değişikliğin fark edilmesini sağlar. Mühürden önceki eski kayıtlar korunmaz.": "The seal does not prevent changes; it makes a later change noticeable. Records from before the seal are not protected.",
+    "Hesap": "Account", "İki adımlı doğrulama": "Two-step verification",
+    "Açık. Girişte parolaya ek olarak telefondaki 6 haneli kod istenir.": "On. Login also asks for the 6-digit code on the phone, in addition to the password.",
+    "İsteğe bağlı ama önerilir: parola sızsa bile telefondaki kod olmadan giriş yapılamaz. Kurulum 2 dakika sürer.": "Optional but recommended: even if the password leaks, login is impossible without the code on the phone. Setup takes 2 minutes.",
+    "Yönetici hesabı için telefon, rehber öğretmenin telefonudur; kurulumu onunla birlikte yapın.": "For the admin account the phone is the guidance counsellor's phone; do the setup together with them.",
+    "Doğrulandı. Şimdi bu satırı Streamlit Secrets'ta ilgili hesabın bölümüne ekleyip uygulamayı yeniden başlat:": "Verified. Now add this line to the matching account's section in Streamlit Secrets and restart the app:",
+    "Bu hesabın iki adımlı doğrulama anahtarı geçersiz, bu yüzden giriş kapatıldı.": "This account's two-step verification key is invalid, so login has been disabled.",
+    "totp_secret geçersiz: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. Secrets'taki satırı düzeltin veya silin.": "totp_secret is invalid: it must be Base32 (A-Z, 2-7) and at least 16 characters. Fix or delete the line in Secrets.",
+    "Bu hesabın girişi şu an kapalı.": "Login for this account is currently disabled.",
+    "Şifreli yedek": "Encrypted backup", "Şifreli yedek oluştur": "Create encrypted backup", "Şifreli yedeği indir": "Download encrypted backup",
+    "Yedek parolası (en az 10 karakter)": "Backup password (at least 10 characters)", "Yedek parolası (tekrar)": "Backup password (repeat)",
+    "Şifreli yedeğin parolası": "Password of the encrypted backup", "Parolalar aynı değil.": "The passwords do not match.",
+    "Parola en az 10 karakter olmalıdır.": "The password must be at least 10 characters.",
+    "Güvenli Okul yedek dosyası (.db veya şifreli .goyedek)": "Güvenli Okul backup file (.db or encrypted .goyedek)",
+    "Yedeği parolayla şifreler; dosya kaybolsa veya biri eline geçirse içindeki bildirimler okunamaz. Parola kaydedilmez, unutulursa yedek açılamaz. Parolayı yedekten ayrı bir yerde (kâğıt, parola yöneticisi) saklayın.": "Encrypts the backup with a password so the reports inside cannot be read if the file is lost or taken. The password is not stored; if forgotten the backup cannot be opened. Keep the password separately from the backup (paper, password manager).",
+}
+for _k, _v in _V316_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
 _V315_EN = {
     "Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Mevcut parolaları göstermez; yalnızca iki adımlı doğrulama kurulumu sırasında yeni anahtar görünür.": "Security checklist, login attempts and the secure password-hash tool. It never shows existing passwords; a new key appears only during two-step verification setup.",
     "İki adımlı doğrulama (Kurucu)": "Two-step verification (Founder)",

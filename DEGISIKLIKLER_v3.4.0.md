@@ -113,3 +113,12 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Güvenlik kontrol listesine "Kurucu iki adımlı doğrulama" maddesi. requirements.txt: qrcode.
 - Telefon kaybolursa: Secrets'taki `totp_secret` satırı silinip uygulama yeniden başlatılır.
 - Testler: 265 geçti (17 yeni: RFC 6238 vektörleri, giriş, yeniden kullanım, kurulum ekranı). Gerçek bir Authenticator uygulamasıyla ve canlı sitede DENENMEDİ; QR, standart otpauth adresine çözülüyor.
+
+## v3.16.0
+- **Hesap bazlı kilit:** Secrets'ta geçersiz `totp_secret` artık yalnızca o hesabın girişini kapatır (hata nedeni ekranda); diğer rol etkilenmez.
+- **Yönetici için de 2FA:** Güvenlik merkezi'nde Kurucu/Yönetici seçimi; aynı kod doğrulaması ve yeniden kullanım koruması.
+- **Yönetim günlüğü mührü:** her satır, önceki satırın imzasına bağlı HMAC-SHA256 ile mühürlenir (`denetim_kaydi.muhur`, şema v6). Değiştirme/silme/araya ekleme ve son kayıtların silinmesi tespit edilir; Yönetim günlüğü sayfasında ve güvenlik kontrol listesinde durum görünür. Engellemez, fark ettirir. Mühürden önceki eski kayıtlar korunmaz. İsteğe bağlı Secrets `[guvenlik] muhur_anahtari` ile anahtarlı HMAC (anahtar değişirse "doğrulanamıyor" uyarısı, alarm değil).
+- **Şifreli yedek:** parolayla (PBKDF2-600k + Fernet) şifreli `.goyedek` indirme ve geri yükleme (`sifreli_yedek.py`). Parola kaydedilmez; unutulursa açılamaz.
+- **Aktif oturumlar:** `oturum_kaydi` tablosu; Kurucu paneli'nde son 30 dk açık oturumlar listelenir, tek tek kapatılabilir (kapatılan kişi sonraki işleminde çıkar); "Tüm oturumları kapat" bu tabloyu da günceller.
+- `hazirla()` artık `sistem_ayar` tablosunu da oluşturur. Otomatik veri silme eklenmedi.
+- Testler: 287 geçti (22 yeni). Canlı sitede ve gerçek Authenticator ile DENENMEDİ.

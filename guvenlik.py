@@ -270,10 +270,12 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
         sonuc[rol] = {"role": rol, "username": kullanici, "password_hash": parola_hash}
         totp = str(ayar.get("totp_secret", "") or "").strip()
         if totp:
-            if not totp_anahtar_gecerli_mi(totp):
-                return {}, (f"[hesaplar.{rol}] totp_secret geçersiz. Neden: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. "
-                            "Kurulumu Kurucu paneli > Güvenlik merkezi'nden yeniden üretin veya satırı silin. ")
-            sonuc[rol]["totp_secret"] = re.sub(r"[\s-]", "", totp).upper()
+            if totp_anahtar_gecerli_mi(totp):
+                sonuc[rol]["totp_secret"] = re.sub(r"[\s-]", "", totp).upper()
+            else:
+                # Yalnızca bu hesabın girişi kapanır (parolayla 2. adımsız girilmez); diğer rol etkilenmez.
+                sonuc[rol]["totp_hatasi"] = ("totp_secret geçersiz: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. "
+                                             "Secrets'taki satırı düzeltin veya silin.")
 
     return sonuc, ""
 

@@ -39,7 +39,7 @@ from sabitler import BIRIMLER, DURUMLAR, OLAY_TURLERI, ONCELIKLER, ORTAMLAR
 
 DB_YOLU = Path(os.environ.get("GUVENLI_OKUL_DB", Path(__file__).with_name("guvenli_okul_demo.db")))
 TZ = ZoneInfo("Europe/Istanbul")
-SEMA_SURUMU = 5  # v5: ai_kaynagi; v3: öncelik + sorumlu kişi; v4: risk puanı, özet, karantina (yalnızca sütun ekleme)
+SEMA_SURUMU = 6  # v6: denetim_kaydi.muhur, oturum_kaydi; v5: ai_kaynagi; v3: öncelik + sorumlu kişi; v4: risk puanı, özet, karantina (yalnızca sütun ekleme)
 AI_ARKA_PLAN = False  # app.py True yapar: yapay zekâ çağrısı öğrenciyi bekletmez (testlerde eşzamanlı)
 AI_BEKLIYOR = "bekliyor"
 _ai_isler: list = []
@@ -113,6 +113,7 @@ def takip_kodu_normalle(girdi: str) -> str | None:
 
 # ------------------------------------------------------------------------ şema
 _EK_SUTUNLAR = {
+    "denetim_kaydi": (("muhur", "TEXT NOT NULL DEFAULT ''"),),   # v6: zincirli bütünlük mührü
     "bildirimler": (
         ("anonim", "INTEGER NOT NULL DEFAULT 1"),
         ("ad", "TEXT NOT NULL DEFAULT ''"),
@@ -226,6 +227,19 @@ def hazirla() -> None:
                 aktor TEXT NOT NULL,
                 islem TEXT NOT NULL,
                 ayrinti TEXT NOT NULL DEFAULT ''
+            )""")
+
+        conn.execute("CREATE TABLE IF NOT EXISTS sistem_ayar ("
+                     "anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL, guncelleme TEXT NOT NULL)")   # mühür de buraya yazar
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS oturum_kaydi (
+                id TEXT PRIMARY KEY,
+                rol TEXT NOT NULL,
+                kullanici TEXT NOT NULL,
+                baslangic TEXT NOT NULL,
+                son_etkinlik TEXT NOT NULL,
+                kapatildi INTEGER NOT NULL DEFAULT 0,
+                kapatan TEXT NOT NULL DEFAULT ''
             )""")
 
         for tablo, sutunlar in _EK_SUTUNLAR.items():
@@ -569,12 +583,79 @@ def basarisiz_giris_sayisi(dakika: int = 15) -> int:
         ).fetchone()[0]
 
 
+# --- Yönetim günlüğü mührü: her satırın imzası, bir önceki satırın imzasına bağlıdır (zincir).
+# Bir satır değiştirilir/silinirse sonrasındaki tüm imzalar tutmaz. ENGELLEMEZ, fark edilmesini sağlar.
+# Anahtar Secrets'ta [guvenlik] muhur_anahtari ise HMAC anahtarıdır (veritabanına erişen biri zinciri
+# uyduramaz); yoksa sabit varsayılan kullanılır ve yalnızca basit/yanlışlıkla yapılan değişiklikleri yakalar.
+MUHUR_ANAHTARI: bytes = b""
+_MUHUR_VARSAYILAN = b"guvenli-okul-muhur-varsayilan"
+_muhur_kilidi = threading.Lock()
+
+
+def muhur_anahtari_ayarla(anahtar: str | None) -> None:
+    global MUHUR_ANAHTARI
+    MUHUR_ANAHTARI = str(anahtar).encode("utf-8") if anahtar else b""
+
+
+def _muhur_anahtar_izi() -> str:
+    return hashlib.sha256(b"iz|" + (MUHUR_ANAHTARI or _MUHUR_VARSAYILAN)).hexdigest()[:12]
+
+
+def _muhur_hesapla(onceki: str, zaman: str, aktor: str, islem: str, ayrinti: str) -> str:
+    import hmac
+    govde = "\x1f".join((onceki, zaman, aktor, islem, ayrinti)).encode("utf-8")
+    return hmac.new(MUHUR_ANAHTARI or _MUHUR_VARSAYILAN, govde, hashlib.sha256).hexdigest()
+
+
 def denetim_ekle(aktor: str, islem: str, ayrinti: str = "") -> None:
-    with baglanti() as conn:
+    zaman = simdi()
+    with _muhur_kilidi, baglanti() as conn:
+        son = conn.execute("SELECT muhur FROM denetim_kaydi ORDER BY id DESC LIMIT 1").fetchone()
+        muhur = _muhur_hesapla(son[0] if son else "", zaman, aktor, islem, ayrinti)
         conn.execute(
-            "INSERT INTO denetim_kaydi (zaman, aktor, islem, ayrinti) VALUES (?, ?, ?, ?)",
-            (simdi(), aktor, islem, ayrinti),
+            "INSERT INTO denetim_kaydi (zaman, aktor, islem, ayrinti, muhur) VALUES (?, ?, ?, ?, ?)",
+            (zaman, aktor, islem, ayrinti, muhur),
         )
+        for anahtar, deger in (("muhur_son", muhur), ("muhur_iz", _muhur_anahtar_izi())):
+            conn.execute(
+                "INSERT INTO sistem_ayar (anahtar, deger, guncelleme) VALUES (?, ?, ?) "
+                "ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger, guncelleme = excluded.guncelleme",
+                (anahtar, deger, zaman),
+            )
+
+
+def gunluk_butunlugu() -> dict:
+    """Mührü baştan doğrular. durum: bos | saglam | bozuk | anahtar_degisti. Veri değiştirmez."""
+    with baglanti() as conn:
+        satirlar = conn.execute(
+            "SELECT id, zaman, aktor, islem, ayrinti, muhur FROM denetim_kaydi ORDER BY id").fetchall()
+        son_kayit = ayar_getir("muhur_son", "")
+        iz = ayar_getir("muhur_iz", "")
+    toplam = len(satirlar)
+    sonuc = {"durum": "bos" if not toplam else "saglam", "toplam": toplam, "muhurlu": 0, "eski": 0,
+             "bozuk_id": None, "ayrinti": ""}
+    if not toplam:
+        return sonuc
+    onceki, basladi = "", False
+    for r in satirlar:
+        if not r["muhur"]:
+            if basladi:     # mühür başladıktan sonra mühürsüz satır: araya eklenmiş olabilir
+                sonuc.update(durum="bozuk", bozuk_id=r["id"], ayrinti="Mühürsüz satır araya eklenmiş.")
+                return sonuc
+            sonuc["eski"] += 1
+            continue
+        basladi = True
+        if r["muhur"] != _muhur_hesapla(onceki, r["zaman"], r["aktor"], r["islem"], r["ayrinti"]):
+            sonuc["durum"] = "anahtar_degisti" if (iz and iz != _muhur_anahtar_izi()) else "bozuk"
+            sonuc["bozuk_id"] = r["id"]
+            sonuc["ayrinti"] = ("Mühür anahtarı (Secrets) değişmiş; eski kayıtlar doğrulanamıyor."
+                                if sonuc["durum"] == "anahtar_degisti" else "Bu satır veya öncesindeki bir satır değiştirilmiş.")
+            return sonuc
+        sonuc["muhurlu"] += 1
+        onceki = r["muhur"]
+    if sonuc["muhurlu"] and son_kayit and son_kayit != onceki:
+        sonuc.update(durum="bozuk", ayrinti="Son kayıtlar silinmiş olabilir (kayıtlı son mühür tutmuyor).")
+    return sonuc
 
 
 # ------------------------------------------------- Kurucu: sistem ayarları ve güvenlik özeti
@@ -664,6 +745,48 @@ def veritabani_boyutu() -> int:
         return DB_YOLU.stat().st_size
     except OSError:
         return 0
+
+
+def oturum_ac(oturum_id: str, rol: str, kullanici: str) -> None:
+    t = simdi()
+    with baglanti() as conn:
+        conn.execute("INSERT OR REPLACE INTO oturum_kaydi (id, rol, kullanici, baslangic, son_etkinlik) VALUES (?, ?, ?, ?, ?)",
+                     (oturum_id, rol, kullanici, t, t))
+
+
+def oturum_dokun(oturum_id: str) -> bool:
+    """Oturumun son etkinliğini yeniler. Dönüş: oturum hâlâ açık mı (kurucu kapattıysa False)."""
+    with baglanti() as conn:
+        satir = conn.execute("SELECT kapatildi FROM oturum_kaydi WHERE id = ?", (oturum_id,)).fetchone()
+        if satir is None:
+            return True            # kayıt yok (eski/başka sürüm oturumu): diğer denetimler geçerli
+        if satir[0]:
+            return False
+        esik = (datetime.now(TZ) - timedelta(seconds=20)).strftime(_ZAMAN_BICIMI)   # en çok 20 sn'de bir yaz
+        conn.execute("UPDATE oturum_kaydi SET son_etkinlik = ? WHERE id = ? AND son_etkinlik < ?",
+                     (simdi(), oturum_id, esik))
+    return True
+
+
+def oturum_kapat(oturum_id: str, kapatan: str = "") -> None:
+    with baglanti() as conn:
+        conn.execute("UPDATE oturum_kaydi SET kapatildi = 1, kapatan = ? WHERE id = ? AND kapatildi = 0",
+                     (kapatan, oturum_id))
+
+
+def oturum_hepsini_kapat(kapatan: str = "", haric: str = "") -> int:
+    with baglanti() as conn:
+        return conn.execute("UPDATE oturum_kaydi SET kapatildi = 1, kapatan = ? WHERE kapatildi = 0 AND id != ?",
+                            (kapatan, haric)).rowcount
+
+
+def aktif_oturumlar(zaman_asimi_sn: int, limit: int = 50) -> list[dict]:
+    """Kapatılmamış ve zaman aşımı içinde etkinlik göstermiş oturumlar (yeniden eskiye)."""
+    esik = (datetime.now(TZ) - timedelta(seconds=zaman_asimi_sn)).strftime(_ZAMAN_BICIMI)
+    with baglanti() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT id, rol, kullanici, baslangic, son_etkinlik FROM oturum_kaydi "
+            "WHERE kapatildi = 0 AND son_etkinlik >= ? ORDER BY son_etkinlik DESC LIMIT ?", (esik, limit))]
 
 
 def denetim_getir(limit: int = 300) -> list[dict]:

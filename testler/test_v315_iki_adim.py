@@ -73,7 +73,8 @@ def test_anahtar_uretimi_ve_uri():
 
 def test_hesap_yukleme_totp_gecersizse_hata():
     sonuc, hata = guvenlik.rol_hesaplarini_yukle({"hesaplar": _hesap("bozuk!!")})
-    assert not sonuc and "totp_secret geçersiz" in hata
+    assert not hata and "totp_secret" not in sonuc["kurucu"]           # v3.16: yalnızca bu hesap kapanır
+    assert "totp_secret geçersiz" in sonuc["kurucu"]["totp_hatasi"] and "totp_hatasi" not in sonuc["yonetici"]
     sonuc, hata = guvenlik.rol_hesaplarini_yukle({"hesaplar": _hesap(RFC.lower())})
     assert not hata and sonuc["kurucu"]["totp_secret"] == RFC
     sonuc, hata = guvenlik.rol_hesaplarini_yukle({"hesaplar": _hesap()})
@@ -154,7 +155,7 @@ def test_kurulum_ekrani_anahtar_uretir_ve_dogrular(temiz_veritabani):
     [b for b in at.button if b.label == "Doğrula"][0].click()
     at.run()
     assert not at.exception
-    assert any(c.value == f'totp_secret = "{anahtar}"' for c in at.code)
+    assert any(f'totp_secret = "{anahtar}"' in c.value for c in at.code)
     gunluk = " ".join(str(r) for r in db.denetim_getir(100))
     assert "kurulumu doğrulandı" in gunluk and anahtar not in gunluk   # olay yazılır, anahtar yazılmaz
 

@@ -29,6 +29,7 @@ import hakaret_tespiti as ht
 import oncelik as onc
 import llm_analiz
 import kurucu_araclari
+import sifreli_yedek
 import uzak_yedek
 import rapor_modern
 import risk_analizi as risk
@@ -51,7 +52,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.15.0"
+APP_SURUMU = "3.16.0"
 ss = st.session_state
 
 
@@ -63,6 +64,10 @@ def _secret(bolum: str, anahtar: str, varsayilan: str = "") -> str:
 
 
 ROL_HESAPLARI, ROL_HESAP_HATASI = guvenlik.rol_hesaplarini_yukle(st.secrets)
+try:   # isteğe bağlı: Secrets [guvenlik] muhur_anahtari → günlük mührü HMAC anahtarı
+    db.muhur_anahtari_ayarla(st.secrets.get("guvenlik", {}).get("muhur_anahtari", ""))
+except Exception:
+    db.muhur_anahtari_ayarla("")
 DEMO_MODU = _secret("uygulama", "demo_modu", "false").lower() == "true"
 
 
@@ -106,6 +111,11 @@ def sayfaya_git(ad: str) -> None:
 def oturumu_kapat(neden: str = "Oturum kapatıldı") -> None:
     if ss.yonetici_giris:
         db.denetim_ekle(ss.yonetici_adi, neden)
+        if ss.get("oturum_id"):
+            try:
+                db.oturum_kapat(ss.oturum_id, ss.yonetici_adi)
+            except Exception:
+                pass
     ss.yonetici_giris = False
     ss.yonetici_adi = ""
     ss.yonetici_rol = ""
@@ -142,6 +152,9 @@ def oturum_denetle() -> None:
         elif time.time() - ss.son_etkinlik > OTURUM_ZAMAN_ASIMI_SN:
             oturumu_kapat("Oturum zaman aşımı")
             flash("warning", "Hareketsizlik nedeniyle oturum kapatıldı.")
+        elif ss.get("oturum_id") and not db.oturum_dokun(ss.oturum_id):
+            oturumu_kapat("Oturum Kurucu tarafından kapatıldı")
+            flash("warning", "Oturumunuz Kurucu tarafından kapatıldı. Yeniden giriş yapın.")
         else:
             ss.son_etkinlik = time.time()
 
@@ -698,6 +711,9 @@ def _rol_giris_sayfasi(rol: str) -> None:
         st.error(_tr("Kurucu hesabı yapılandırılmamış. Streamlit Secrets içindeki [hesaplar.kurucu] bölümünü kontrol edin.") if rol == "kurucu" else _tr("Yönetici hesabı yapılandırılmamış. Streamlit Secrets içindeki [hesaplar.yonetici] bölümünü kontrol edin."))
         return
 
+    if hesap.get("totp_hatasi"):
+        st.error(_tr("Bu hesabın iki adımlı doğrulama anahtarı geçersiz, bu yüzden giriş kapatıldı.") + " " + _tr(hesap["totp_hatasi"]))
+        return
     kalan = int(ss.kilit_bitis - time.time())
     if kalan > 0:
         st.error(f"Çok fazla hatalı deneme. Lütfen {kalan} saniye sonra tekrar deneyin.")
@@ -730,7 +746,13 @@ def _rol_giris_sayfasi(rol: str) -> None:
             db.ayar_yaz(f"totp_son_{rol}", str(adim))
     if giris_tamam:
         db.giris_denemesi_kaydet(True)
+        _oturum_id = secrets.token_hex(8)
+        try:
+            db.oturum_ac(_oturum_id, rol, hesap["username"])
+        except Exception:
+            _oturum_id = ""
         ss.update(
+            oturum_id=_oturum_id,
             yonetici_giris=True,
             yonetici_adi=hesap["username"],
             yonetici_rol=rol,
@@ -1620,10 +1642,24 @@ def sayfa_bildirim_merkezi() -> None:
     altbilgi()
 
 
+def _gunluk_muhru_gostergesi() -> None:
+    b = db.gunluk_butunlugu()
+    if b["durum"] == "saglam":
+        st.success(f"{_tr('Günlük bütünlüğü: sağlam.')} {b['muhurlu']} {_tr('kayıt mühürlü')}" + (f", {b['eski']} {_tr('eski kayıt mühürsüz')}." if b["eski"] else "."))
+    elif b["durum"] == "bos":
+        st.info(_tr("Günlükte henüz kayıt yok."))
+    elif b["durum"] == "anahtar_degisti":
+        st.warning(_tr(b["ayrinti"]))
+    else:
+        st.error(f"{_tr('Günlük bütünlüğü BOZULMUŞ: ')}{_tr(b['ayrinti'])}" + (f" ({_tr('ilk sorunlu satır no')}: {b['bozuk_id']})" if b["bozuk_id"] else ""))
+    st.caption(_tr("Mühür, değişikliği engellemez; sonradan yapılan bir değişikliğin fark edilmesini sağlar. Mühürden önceki eski kayıtlar korunmaz."))
+
+
 def sayfa_yonetim_gunlugu() -> None:
     yonetici_gerekli("Yönetim günlüğü")
     st.title("Gelişmiş yönetim işlem günlüğü")
     st.caption("Yönetici girişleri, kayıt değişiklikleri, dışa aktarımlar ve sistem işlemleri. Günlük kayıtları otomatik temizlenmez.")
+    _gunluk_muhru_gostergesi()
     arama=st.text_input("İşlem veya kullanıcı ara",key="gunluk_ara")
     satirlar=db.denetim_getir(limit=5000)
     if arama:
@@ -1637,6 +1673,27 @@ def sayfa_yonetim_gunlugu() -> None:
 
 def _kurucu_islem(islem: str, ayrinti: str = "") -> None:
     db.denetim_ekle(ss.yonetici_adi, "Kurucu: " + islem, ayrinti)
+
+
+def _aktif_oturumlar_karti() -> None:
+    """Açık yönetici/kurucu oturumları; Kurucu tek tek kapatabilir. Kendi oturumunu buradan kapatamaz."""
+    with st.container(border=True):
+        st.markdown("**" + _tr("Aktif oturumlar") + "**")
+        st.caption(_tr("Son 30 dakikada etkinlik gösteren yönetici ve kurucu oturumları. Bir oturumu kapatınca o kişi bir sonraki işleminde çıkış yapılır."))
+        liste = db.aktif_oturumlar(OTURUM_ZAMAN_ASIMI_SN)
+        if not liste:
+            st.info(_tr("Şu an kayıtlı aktif oturum yok."))
+            return
+        for o in liste:
+            benim = o["id"] == ss.get("oturum_id", "")
+            c1, c2, c3, c4 = st.columns([2.2, 2.4, 2.4, 1.4])
+            c1.write(f"**{guvenlik.ROL_ETIKETLERI.get(o['rol'], o['rol'])}** · {o['kullanici']}" + (f" ({_tr('bu oturum')})" if benim else ""))
+            c2.caption(f"{_tr('Giriş')}: {format_timestamp(o['baslangic'], ss.get('dil'))}")
+            c3.caption(f"{_tr('Son etkinlik')}: {format_timestamp(o['son_etkinlik'], ss.get('dil'))}")
+            if not benim and c4.button(_tr("Kapat"), key=f"oturum_kapat_{o['id']}"):
+                db.oturum_kapat(o["id"], ss.yonetici_adi)
+                _kurucu_islem("Oturum kapatıldı", f"{o['rol']}: {o['kullanici']}")
+                ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Oturum kapatıldı."; st.rerun()
 
 
 def sayfa_kurucu_paneli() -> None:
@@ -1801,6 +1858,8 @@ def sayfa_kurucu_paneli() -> None:
             db.ayar_yaz("duyuru_acik", "0"); _kurucu_islem("Duyuru kaldırıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Duyuru kaldırıldı."; st.rerun()
 
+    _aktif_oturumlar_karti()
+
     with st.container(border=True):
         st.markdown("**" + _tr("Tüm oturumları kapat") + "**")
         st.caption("Tüm Yönetici oturumlarını anında kapatır (hesap ele geçirildi şüphesinde). Sizin oturumunuz açık kalır; sonra parolaları değiştirmeniz önerilir (Güvenlik merkezi).")
@@ -1808,21 +1867,33 @@ def sayfa_kurucu_paneli() -> None:
         if st.button("Tüm yönetici oturumlarını kapat", disabled=not onay2, key="kp_oturum_kapat"):
             t = time.time()
             db.ayar_yaz("oturum_epoch", repr(t)); ss.giris_zamani = t + 0.01
+            db.oturum_hepsini_kapat(ss.yonetici_adi, haric=ss.get("oturum_id", ""))
             _kurucu_islem("Tüm yönetici oturumları kapatıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Tüm yönetici oturumları kapatıldı."; st.rerun()
     altbilgi()
 
 
+def _hesap_2fa(rol: str):
+    h = ROL_HESAPLARI.get(rol, {})
+    return "hata" if h.get("totp_hatasi") else bool(h.get("totp_secret"))
+
+
 def _iki_adimli_dogrulama_bolumu() -> None:
-    """Kurucu girişi için TOTP kurulumu. Anahtar yalnızca bu oturumda gösterilir; günlüğe ve veritabanına yazılmaz."""
-    st.subheader("İki adımlı doğrulama (Kurucu)")
-    hesap = ROL_HESAPLARI.get("kurucu", {})
+    """Kurucu ve Yönetici girişi için TOTP kurulumu. Anahtar yalnızca bu oturumda gösterilir; günlüğe/veritabanına yazılmaz."""
+    st.subheader("İki adımlı doğrulama")
+    rol = "kurucu" if st.radio(_tr("Hesap"), ["Kurucu", "Yönetici"], horizontal=True, key="totp_rol") == "Kurucu" else "yonetici"
+    son = "" if rol == "kurucu" else "_yonetici"          # Kurucu için eski anahtar adları korunur
+    k_anahtar, k_dogrulandi = f"_totp_kurulum{son}", f"_totp_dogrulandi{son}"
+    hesap = ROL_HESAPLARI.get(rol, {})
     kayitli = hesap.get("totp_secret", "")
+    if hesap.get("totp_hatasi"):
+        st.error(_tr(hesap["totp_hatasi"]) + " " + _tr("Bu hesabın girişi şu an kapalı."))
+        return
     if kayitli:
-        st.success(_tr("Açık. Kurucu girişinde parolaya ek olarak telefondaki 6 haneli kod istenir."))
+        st.success(_tr("Açık. Girişte parolaya ek olarak telefondaki 6 haneli kod istenir."))
         st.caption(_tr("Telefon değişirse veya kaybolursa: Streamlit Secrets'taki totp_secret satırını silip uygulamayı yeniden başlatın, sonra kurulumu yeniden yapın."))
-        with st.form("totp_deneme_formu"):
-            deneme = st.text_input("Kodu dene (giriş yapmaz)", max_chars=7, key="totp_deneme_alani")
+        with st.form(f"totp_deneme_formu{son}"):
+            deneme = st.text_input("Kodu dene (giriş yapmaz)", max_chars=7, key=f"totp_deneme_alani{son}")
             git = st.form_submit_button(_tr("Kodu kontrol et"))
         if git:
             if guvenlik.totp_dogrula(kayitli, deneme) is not None:
@@ -1830,12 +1901,13 @@ def _iki_adimli_dogrulama_bolumu() -> None:
             else:
                 st.error(_tr("Kod yanlış veya süresi dolmuş. Telefonun saatinin otomatik olduğundan emin olun."))
         return
-    st.caption(_tr("İsteğe bağlı ama önerilir: parola sızsa bile telefondaki kod olmadan Kurucu girişi yapılamaz. Kurulum 2 dakika sürer."))
-    anahtar = ss.get("_totp_kurulum")
+    st.caption(_tr("İsteğe bağlı ama önerilir: parola sızsa bile telefondaki kod olmadan giriş yapılamaz. Kurulum 2 dakika sürer.")
+               + ("" if rol == "kurucu" else " " + _tr("Yönetici hesabı için telefon, rehber öğretmenin telefonudur; kurulumu onunla birlikte yapın.")))
+    anahtar = ss.get(k_anahtar)
     if not anahtar:
-        if st.button(_tr("Kurulumu başlat"), key="totp_baslat"):
-            ss["_totp_kurulum"] = guvenlik.totp_anahtar_uret()
-            ss["_totp_dogrulandi"] = False
+        if st.button(_tr("Kurulumu başlat"), key=f"totp_baslat{son}"):
+            ss[k_anahtar] = guvenlik.totp_anahtar_uret()
+            ss[k_dogrulandi] = False
             st.rerun()
         return
     st.markdown(_tr("**1.** Telefona Google Authenticator veya Microsoft Authenticator uygulamasını kur. **2.** Uygulamada “+” → “QR kodu tara” ile aşağıdaki kodu okut."))
@@ -1843,29 +1915,29 @@ def _iki_adimli_dogrulama_bolumu() -> None:
         import io
         import qrcode
         tamponu = io.BytesIO()
-        qrcode.make(guvenlik.totp_uri(anahtar, hesap.get("username", "kurucu"))).save(tamponu, format="PNG")
+        qrcode.make(guvenlik.totp_uri(anahtar, hesap.get("username", rol))).save(tamponu, format="PNG")
         st.image(tamponu.getvalue(), width=220)
     except Exception:
         st.info(_tr("QR kodu üretilemedi. Uygulamada “Kurulum anahtarı gir” seçip aşağıdaki anahtarı elle yazın."))
     st.caption(_tr("QR okutamazsan anahtarı elle gir:"))
     st.code(anahtar, language=None)
     st.markdown(_tr("**3.** Uygulamanın gösterdiği 6 haneli kodu yazıp doğrula:"))
-    with st.form("totp_kurulum_formu"):
-        kod = st.text_input("Doğrulama kodu (6 hane)", max_chars=7, key="totp_kurulum_kodu")
+    with st.form(f"totp_kurulum_formu{son}"):
+        kod = st.text_input("Doğrulama kodu (6 hane)", max_chars=7, key=f"totp_kurulum_kodu{son}")
         tamam = st.form_submit_button(_tr("Doğrula"), type="primary")
     if tamam:
         if guvenlik.totp_dogrula(anahtar, kod) is not None:
-            ss["_totp_dogrulandi"] = True
-            db.denetim_ekle(ss.get("yonetici_adi", "kurucu"), "İki adımlı doğrulama kurulumu doğrulandı (Secrets'a eklenmeyi bekliyor)")
+            ss[k_dogrulandi] = True
+            db.denetim_ekle(ss.get("yonetici_adi", "kurucu"), f"İki adımlı doğrulama kurulumu doğrulandı ({guvenlik.ROL_ETIKETLERI[rol]}; Secrets'a eklenmeyi bekliyor)")
         else:
             st.error(_tr("Kod yanlış veya süresi dolmuş. Telefonun saatini kontrol edip yeni kodu deneyin."))
-    if ss.get("_totp_dogrulandi"):
-        st.success(_tr("Doğrulandı. Şimdi bu satırı Streamlit Secrets'ta [hesaplar.kurucu] bölümüne ekleyip uygulamayı yeniden başlat:"))
-        st.code(f'totp_secret = "{anahtar}"', language="toml")
+    if ss.get(k_dogrulandi):
+        st.success(_tr("Doğrulandı. Şimdi bu satırı Streamlit Secrets'ta ilgili hesabın bölümüne ekleyip uygulamayı yeniden başlat:"))
+        st.code(f'# [hesaplar.{rol}] bölümüne ekle\ntotp_secret = "{anahtar}"', language="toml")
         st.warning(_tr("Bu anahtarı sohbete veya GitHub'a yazma; yalnızca Secrets'a koy. Anahtarı kâğıda da yazıp sakla."))
-        if st.button(_tr("Kurulumu kapat (anahtarı ekrandan sil)"), key="totp_kapat"):
-            ss.pop("_totp_kurulum", None)
-            ss.pop("_totp_dogrulandi", None)
+        if st.button(_tr("Kurulumu kapat (anahtarı ekrandan sil)"), key=f"totp_kapat{son}"):
+            ss.pop(k_anahtar, None)
+            ss.pop(k_dogrulandi, None)
             st.rerun()
 
 
@@ -1884,7 +1956,8 @@ def sayfa_guvenlik_merkezi() -> None:
         bildirim_alimi_acik=db.ayar_getir("bildirim_alimi", "acik") != "kapali",
         db_boyut_mb=db.veritabani_boyutu() / 1048576,
         uzak_yedek=("yok" if not uzak_yedek.etkin_mi() else "hata" if uzak_yedek.durum_ozeti()["son_hata"] else "ok"),
-        kurucu_2fa=bool(ROL_HESAPLARI.get("kurucu", {}).get("totp_secret")))
+        kurucu_2fa=_hesap_2fa("kurucu"), yonetici_2fa=_hesap_2fa("yonetici"),
+        gunluk=db.gunluk_butunlugu()["durum"])
     etiket = {"ok": "Tamam", "uyari": "Uyarı", "hata": "Sorun"}
     st.subheader("Güvenlik kontrol listesi")
     st.dataframe([{"Durum": etiket[x["durum"]], "Kontrol": x["baslik"], "Açıklama": x["ayrinti"]} for x in liste],
@@ -1961,12 +2034,39 @@ def sayfa_yedekleme() -> None:
             ss.pop("yedek_hazir",None); st.error(f"Yedek alınamadı: {exc}")
     if ss.get("yedek_hazir"):   # indirme düğmesi oturumda kalır (tıklayınca kaybolmaz)
         st.download_button("SQLite yedeğini indir",ss.yedek_hazir["veri"],file_name=ss.yedek_hazir["ad"],mime="application/x-sqlite3",key="yedek_indir")
+    st.divider(); st.subheader("Şifreli yedek")
+    st.caption(_tr("Yedeği parolayla şifreler; dosya kaybolsa veya biri eline geçirse içindeki bildirimler okunamaz. Parola kaydedilmez, unutulursa yedek açılamaz. Parolayı yedekten ayrı bir yerde (kâğıt, parola yöneticisi) saklayın."))
+    with st.form("sifreli_yedek_formu"):
+        p1 = st.text_input("Yedek parolası (en az 10 karakter)", type="password", key="sy_parola1")
+        p2 = st.text_input("Yedek parolası (tekrar)", type="password", key="sy_parola2")
+        olustur = st.form_submit_button(_tr("Şifreli yedek oluştur"))
+    if olustur:
+        sorun = sifreli_yedek.parola_sorunu(p1) or ("" if p1 == p2 else "Parolalar aynı değil.")
+        if sorun:
+            ss.pop("sifreli_yedek_hazir", None); st.error(_tr(sorun))
+        else:
+            try:
+                ham = db.veritabani_yedegi_uret()
+                ss.sifreli_yedek_hazir = {"veri": sifreli_yedek.sifrele(ham, p1),
+                                          "ad": f"guvenli_okul_sifreli_yedek_{datetime.now(db.TZ):%Y%m%d_%H%M}.goyedek"}
+                db.denetim_ekle(ss.yonetici_adi, "Veritabanı yedeği alındı", f"şifreli, {len(ham)} bayt")
+            except Exception as exc:
+                ss.pop("sifreli_yedek_hazir", None); st.error(f"Şifreli yedek alınamadı: {exc}")
+    if ss.get("sifreli_yedek_hazir"):
+        st.download_button(_tr("Şifreli yedeği indir"), ss.sifreli_yedek_hazir["veri"], file_name=ss.sifreli_yedek_hazir["ad"],
+                           mime="application/octet-stream", key="sifreli_yedek_indir")
+
     st.divider(); st.subheader("Yedekten geri yükle")
-    yuklenen=st.file_uploader("Güvenli Okul .db yedek dosyası",type=["db","sqlite","sqlite3"],key="yedek_yukle")
+    yuklenen=st.file_uploader("Güvenli Okul yedek dosyası (.db veya şifreli .goyedek)",type=["db","sqlite","sqlite3","goyedek"],key="yedek_yukle")
+    geri_parola = st.text_input("Şifreli yedeğin parolası", type="password", key="sy_geri_parola") if (
+        yuklenen and sifreli_yedek.sifreli_mi(yuklenen.getvalue())) else ""
     onay=st.checkbox("Mevcut veritabanının seçtiğim yedekle değiştirileceğini anlıyorum",key="yedek_onay")
     if st.button("Yedeği geri yükle",disabled=not (yuklenen and onay)):
         try:
-            onceki = db.veritabani_yedegini_yukle(yuklenen.getvalue())
+            veri = yuklenen.getvalue()
+            if sifreli_yedek.sifreli_mi(veri):
+                veri = sifreli_yedek.coz(veri, geri_parola)
+            onceki = db.veritabani_yedegini_yukle(veri)
             db.denetim_ekle(ss.yonetici_adi,"Veritabanı yedeği geri yüklendi",
                             yuklenen.name + (f" · önceki kopya: {onceki.name}" if onceki else ""))
             flash("success", _tr("Yedek doğrulandı ve geri yüklendi.") + (
