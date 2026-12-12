@@ -22,8 +22,8 @@ h1,h2,h3 { color:#17263c; letter-spacing:-.025em; }
 .top-brand-sub { color:var(--muted); font-size:.78rem; }
 
 /* radyo seçenekleri: alt alta, dokunması kolay kartlar (telefonda kesilmez) */
-div[data-testid="stRadio"] > div[role="radiogroup"] { display:flex; flex-direction:column; gap:.45rem; }
-div[data-testid="stRadio"] > div[role="radiogroup"] label { width:100%; margin:0; background:#fff; border:1px solid var(--line);
+div[data-testid="stRadio"] > div[role="radiogroup"] { display:flex; flex-direction:column; align-items:flex-start !important; justify-content:flex-start !important; gap:.45rem; }
+div[data-testid="stRadio"] > div[role="radiogroup"] label { width:auto !important; min-width:min(100%, 220px); margin:0 !important; align-self:flex-start !important; background:#fff; border:1px solid var(--line);
   border-radius:10px; padding:.65rem .9rem; color:#31445c; font-weight:600; }
 div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) { border-color:var(--blue); background:#eef4fc; color:#1f4a78; }
 

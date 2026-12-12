@@ -78,3 +78,8 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 
 ## v3.8.1
 - **PDF dili hatası:** `fonts/` klasörü sunucuya yüklenmediyse (GitHub yüklemesinde atlanmışsa) seçilen dil ne olursa olsun PDF İngilizce üretiliyordu. Artık seçilen dil korunur (Türkçe seçilirse Türkçe, ç/ş/ğ sadeleştirilerek), sayfada yazı tipi uyarısı çıkar. `packages.txt` (fonts-dejavu-core) eklendi: Streamlit Cloud sistem yazı tipini kendisi kurar.
+
+## v3.9.0
+- Form radyo seçenekleri telefonda ve bilgisayarda aynı hizada (yatay seçenekler basamaklı kayıyordu).
+- Artık prototip/demo değil: `demo_modu` varsayılanı kapalı (yalnızca secrets'ta "true" ise DEMO etiketi çıkar); üst çubukta "CANLI" etiketi, "bağımsız çalışma alanı / gerçek okul sistemine bağlı değildir" uyarısı kalktı; Yardım merkezi notu yeniden yazıldı (7 dil), acil durumda 112 yönlendirmesi korundu.
+- 205 test geçti.

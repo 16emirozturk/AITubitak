@@ -59,7 +59,7 @@ def _secret(bolum: str, anahtar: str, varsayilan: str = "") -> str:
 
 
 ROL_HESAPLARI, ROL_HESAP_HATASI = guvenlik.rol_hesaplarini_yukle(st.secrets)
-DEMO_MODU = _secret("uygulama", "demo_modu", "true").lower() != "false"
+DEMO_MODU = _secret("uygulama", "demo_modu", "false").lower() == "true"
 
 
 @st.cache_resource
@@ -1446,7 +1446,7 @@ def sayfa_yardim() -> None:
     for baslik, aciklama in gelistirmeler.HELP_STEPS:
         st.markdown(f"### {_tr(baslik)}")
         st.write(_tr(aciklama))
-    st.warning("Güvenli Okul bu aşamada demo/prototiptir. Gerçek okul sistemine bağlı değildir ve acil yardım hattı değildir.")
+    st.warning("Güvenli Okul, Bozüyük Fen Lisesi'nin anonim bildirim ve takip sistemidir. Acil yardım hattı değildir; acil bir tehlike varsa hemen 112'yi arayın veya rehberlik servisine gidin.")
     altbilgi()
 
 
@@ -1711,11 +1711,11 @@ with st.sidebar:
     else:
         st.caption("Ziyaretçi (giriş yapılmadı)")
     st.caption(_tr("Acil:") + " " + " · ".join(n for n, _ in ACIL_HATLAR))
-    st.caption(f"{_tr('Sürüm')} 3.8.1 · {_tr('Algılayıcı')} {ht.SURUM} · {onc.KURAL_SURUMU} · {risk.KURAL_SURUMU}")
+    st.caption(f"{_tr('Sürüm')} 3.9.0 · {_tr('Algılayıcı')} {ht.SURUM} · {onc.KURAL_SURUMU} · {risk.KURAL_SURUMU}")
 
 st.markdown(
     f"<div class='topbar'><div class='crumb'>Güvenli Okul <span>/</span> <b>{html.escape(_tr(secili_sayfa))}</b></div>"
-    f"<div class='pills'>{pill('DEMO' if DEMO_MODU else 'PİLOT', 'prio-mid')}"
+    f"<div class='pills'>{pill('DEMO' if DEMO_MODU else 'CANLI', 'prio-mid' if DEMO_MODU else 'status-active')}"
     f"{pill(guvenlik.ROL_ETIKETLERI.get(ss.yonetici_rol, 'Ziyaretçi') if ss.yonetici_giris else 'Ziyaretçi', 'status-active' if ss.yonetici_giris else 'prio-none')}</div></div>",
     unsafe_allow_html=True)
 if DEMO_MODU:
