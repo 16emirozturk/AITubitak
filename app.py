@@ -52,7 +52,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.16.1"
+APP_SURUMU = "3.17.0"
 ss = st.session_state
 
 
@@ -1870,7 +1870,37 @@ def sayfa_kurucu_paneli() -> None:
             db.oturum_hepsini_kapat(ss.yonetici_adi, haric=ss.get("oturum_id", ""))
             _kurucu_islem("Tüm yönetici oturumları kapatıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Tüm yönetici oturumları kapatıldı."; st.rerun()
+
+    _sistem_sifirlama_karti()
     altbilgi()
+
+
+def _sistem_sifirlama_karti() -> None:
+    """Tek seferlik, Kurucu'ya özel, GERİ ALINAMAZ sıfırlama. Otomatik değildir; onay cümlesi ister."""
+    sayilar = db.sifirlanacak_sayilar()
+    toplam = sum(sayilar.values())
+    with st.expander(_tr("Tüm verileri sıfırla (tek seferlik, geri alınamaz)")):
+        st.error(_tr("Bu işlem bildirimleri, inceleme notlarını, ek bilgileri ve ilgili tüm kayıtları KALICI olarak siler. "
+                     "Yönetim günlüğü, ayarlar ve hesaplar korunur. Otomatik çalışmaz; yalnızca aşağıdaki onaydan sonra."))
+        st.write(f"{_tr('Silinecek kayıt sayısı:')} **{toplam}** "
+                 f"({_tr('bildirim')}: {sayilar.get('bildirimler', 0)})")
+        if not toplam:
+            st.info(_tr("Silinecek kayıt yok."))
+            return
+        st.caption(_tr("Önce yukarıdaki \"Yedek al ve indir\" ile bir yedek alın; gerekirse bu yedeği Yedekleme sayfasından geri yükleyebilirsiniz."))
+        o1 = st.checkbox(_tr("Yedek aldım veya kayıtlara ihtiyacım olmadığını biliyorum"), key="kp_sifirla_onay1")
+        o2 = st.text_input(_tr("Onaylamak için SIFIRLA yazın"), key="kp_sifirla_onay2", max_chars=10)
+        if st.button(_tr("Tüm verileri kalıcı olarak sil"), type="primary", key="kp_sifirla_dugme",
+                     disabled=not (o1 and o2.strip().upper() == "SIFIRLA")):
+            db.sistemi_sifirla(ss.yonetici_adi)
+            uzak_ozet = ""
+            if uzak_yedek.etkin_mi():
+                ok, mesaj = uzak_yedek.simdi_yedekle(zorla=True)
+                uzak_ozet = " " + (_tr("Uzak yedek de sıfırlanmış veritabanıyla güncellendi.") if ok else
+                                   _tr("Uzak yedek güncellenemedi:") + " " + mesaj)
+            ss["_kurucu_not"] = True
+            ss["_kurucu_metin"] = f"{_tr('Sistem sıfırlandı.')} {toplam} {_tr('kayıt silindi.')}{uzak_ozet}"
+            st.rerun()
 
 
 def _hesap_2fa(rol: str):

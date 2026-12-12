@@ -3121,6 +3121,21 @@ for _k, _v in _V316_EN.items():
     CATALOG.setdefault(_k, _v)
 
 
+_V317_EN = {
+    "Tüm verileri sıfırla (tek seferlik, geri alınamaz)": "Reset all data (one-time, irreversible)",
+    "Bu işlem bildirimleri, inceleme notlarını, ek bilgileri ve ilgili tüm kayıtları KALICI olarak siler. Yönetim günlüğü, ayarlar ve hesaplar korunur. Otomatik çalışmaz; yalnızca aşağıdaki onaydan sonra.": "This PERMANENTLY deletes reports, review notes, extra information and all related records. The admin log, settings and accounts are kept. It never runs automatically, only after the confirmation below.",
+    "Silinecek kayıt sayısı:": "Records to be deleted:", "bildirim": "reports", "Silinecek kayıt yok.": "There are no records to delete.",
+    "Önce yukarıdaki \"Yedek al ve indir\" ile bir yedek alın; gerekirse bu yedeği Yedekleme sayfasından geri yükleyebilirsiniz.": "First take a backup with \"Create backup and download\" above; you can restore it from the Backup page if needed.",
+    "Yedek aldım veya kayıtlara ihtiyacım olmadığını biliyorum": "I have a backup or I know I do not need these records",
+    "Onaylamak için SIFIRLA yazın": "Type SIFIRLA to confirm", "Tüm verileri kalıcı olarak sil": "Permanently delete all data",
+    "Uzak yedek de sıfırlanmış veritabanıyla güncellendi.": "The remote backup was also updated with the reset database.",
+    "Uzak yedek güncellenemedi:": "The remote backup could not be updated:",
+    "Sistem sıfırlandı.": "System reset.", "kayıt silindi.": "records deleted.",
+}
+for _k, _v in _V317_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
 _V315_EN = {
     "Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Mevcut parolaları göstermez; yalnızca iki adımlı doğrulama kurulumu sırasında yeni anahtar görünür.": "Security checklist, login attempts and the secure password-hash tool. It never shows existing passwords; a new key appears only during two-step verification setup.",
     "İki adımlı doğrulama (Kurucu)": "Two-step verification (Founder)",

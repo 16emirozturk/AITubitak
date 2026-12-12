@@ -814,6 +814,39 @@ def csv_aktar(kayitlar: list[dict], kimlik_dahil: bool = False) -> bytes:
     return cikti.getvalue().encode("utf-8-sig")
 
 
+# Sıra önemli: önce bildirimlere bağlı (FOREIGN KEY) tablolar, bildirimler en sonda silinir.
+SIFIRLANAN_TABLOLAR = ("inceleme_notlari", "islem_gecmisi", "ek_bilgiler", "ek_kilit", "anonim_cihaz",
+                       "onleyici_calisma_gecmisi", "onleyici_calismalar", "giris_denemeleri", "bildirimler")
+
+
+def sifirlanacak_sayilar() -> dict:
+    """Tek seferlik sıfırlamadan önce kullanıcıya gösterilecek kayıt sayıları (silmez)."""
+    with baglanti() as conn:
+        var = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        return {t: int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])  # tablo adları sabit listeden
+                for t in SIFIRLANAN_TABLOLAR if t in var}
+
+
+def sistemi_sifirla(aktor: str) -> dict:
+    """Kurucunun AÇIKÇA istediği TEK SEFERLİK sıfırlama: bildirim ve ilgili tüm kayıtları siler.
+
+    Otomatik çalışmaz; yalnızca arayüzdeki onaylı Kurucu işleminden çağrılır. Yönetim günlüğü (denetim_kaydi),
+    ayarlar (sistem_ayar) ve oturum kayıtları KORUNUR; böylece günlük mührü bozulmaz ve sıfırlamanın kendisi
+    günlükte görünür. Dönüş: silinen kayıt sayıları.
+    """
+    sayilar = sifirlanacak_sayilar()
+    with baglanti() as conn:
+        for t in sayilar:
+            conn.execute(f"DELETE FROM {t}")  # tablo adları sabit SIFIRLANAN_TABLOLAR listesinden
+        try:
+            conn.execute("DELETE FROM sqlite_sequence WHERE name IN (%s)" % ",".join("?" * len(sayilar)), tuple(sayilar))
+        except sqlite3.OperationalError:
+            pass  # sqlite_sequence yoksa (AUTOINCREMENT kullanılmamış) yapılacak bir şey yok
+    denetim_ekle(aktor, "Kurucu: Sistem sıfırlandı (tek seferlik)",
+                 ", ".join(f"{k}={v}" for k, v in sayilar.items() if v)[:300] or "kayıt yoktu")
+    return sayilar
+
+
 def sonuclanmis_kayitlari_sil(gun: int, aktor: str) -> int:
     """Güvenli Okul politikası: bildirimler otomatik/elle süre dolumu ile silinmez."""
     raise RuntimeError("Veri saklama politikası gereği kayıt silme devre dışıdır. Kayıtlar süre dolunca silinmez.")

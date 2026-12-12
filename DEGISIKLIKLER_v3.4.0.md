@@ -126,3 +126,7 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 ## v3.16.1
 - Şifreli GitHub yedeği (`[yedek]` Secrets bölümü) için `anahtar` artık hazır Fernet anahtarı yerine en az 16 karakterlik herhangi bir uzun yazı olabilir (PBKDF2 ile türetilir). Aynı yazı = aynı anahtar; yazı kaybolursa yedek açılamaz. Kurulum: özel GitHub deposu + tek depoya `Contents: Read and write` izni olan token + Secrets.
 - Gerçek GitHub ile DENENMEDİ (yalnızca sahte API ile test edildi).
+
+## v3.17.0
+- Kurucu kontrol paneli: **Tüm verileri sıfırla (tek seferlik, geri alınamaz)**. Yalnızca Kurucu; onay kutusu + "SIFIRLA" yazısı ister, otomatik çalışmaz. Bildirimleri ve bağlı kayıtları siler; yönetim günlüğü (mühür bozulmaz), ayarlar ve oturumlar korunur; sıfırlamanın kendisi günlüğe yazılır. Uzak yedek açıksa sıfırlanmış veritabanıyla zorla güncellenir (yeniden başlatmada eski kayıtlar geri gelmez).
+- `db.sonuclanmis_kayitlari_sil` (süreye göre otomatik silme) hâlâ devre dışı.
