@@ -3079,3 +3079,13 @@ _V313_EN = {
 }
 for _k, _v in _V313_EN.items():
     CATALOG.setdefault(_k, _v)
+
+
+_V314_EN = {
+    "Tahmini dönüş:": "Estimated return:", "Kimliğin kaydedilmez": "Your identity is not recorded",
+    "Acil durumda 112 her zaman açık": "112 is always available in an emergency",
+    "Yeniden dene": "Try again", "Yetkili girişi": "Staff login", "Bakım": "Maintenance",
+    "Tahmini dönüş (isteğe bağlı, örn. 16:30)": "Estimated return (optional, e.g. 16:30)",
+}
+for _k, _v in _V314_EN.items():
+    CATALOG.setdefault(_k, _v)

@@ -114,3 +114,18 @@ def test_guvenlik_merkezinde_yedek_kurulumu_ve_notlar_yok_parola_araci_var(temiz
     assert not at.exception
     assert "Kalıcı yedek kurulumu" not in basliklar and "Güvenlik notları" not in basliklar
     assert "Güvenli parola özeti aracı" in basliklar
+
+
+def test_bakim_ekrani_donus_saati_ve_yetkili_girisi(temiz_veritabani):
+    db.ayar_yaz("bakim_modu", "1"); db.ayar_yaz("bakim_donus", "16:30")
+    at = _app("Genel bakış"); at.run()
+    assert not at.exception and "16:30" in _metin(at)
+    assert any(b.label == "Yetkili girişi" for b in at.button)
+    [b for b in at.button if b.label == "Yetkili girişi"][0].click().run()
+    assert at.session_state["ana_menu"] == "Kurucu girişi" and "Bakımdayız" not in _metin(at)
+
+
+def test_bakim_ekrani_donus_html_kacirilir(temiz_veritabani):
+    db.ayar_yaz("bakim_modu", "1"); db.ayar_yaz("bakim_donus", "<img src=x onerror=alert(1)>")
+    at = _app("Genel bakış"); at.run()
+    assert "<img src=x" not in _metin(at)

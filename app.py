@@ -51,7 +51,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.13.0"
+APP_SURUMU = "3.14.0"
 ss = st.session_state
 
 
@@ -195,49 +195,80 @@ def yonetici_gerekli(sayfa_adi: str) -> None:
     st.stop()
 
 
-def bakim_ekrani(ozel_mesaj: str = "") -> None:
-    """Modern 'bakımdayız' ekranı. Acil durum numaraları HER ZAMAN görünür."""
+def bakim_ekrani(ozel_mesaj: str = "", donus: str = "") -> None:
+    """Modern, tam ekran 'bakımdayız' sayfası. Acil durum numaraları HER ZAMAN görünür."""
     mesaj = html.escape(ozel_mesaj.strip()) if ozel_mesaj.strip() else html.escape(_tr("Sistemi daha iyi hale getirmek için kısa bir bakım yapıyoruz. Birazdan tekrar burada olacağız."))
+    donus_html = (f'<span class="bk-chip bk-chip-time">🕒 {html.escape(_tr("Tahmini dönüş:"))} <b>{html.escape(donus.strip())}</b></span>'
+                  if donus.strip() else "")
+    hatlar = "".join(f'<div class="bk-sos"><b>{html.escape(n)}</b><span>{html.escape(_tr(a.split(" (")[0]))}</span></div>' for n, a in ACIL_HATLAR)
     st.markdown(f"""
 <style>
-.bk-wrap{{max-width:680px;margin:6vh auto 3vh;text-align:center}}
-.bk-card{{background:linear-gradient(135deg,#17345B 0%,#2A5DA8 60%,#3F8CCB 100%);color:#fff;border-radius:28px;
- padding:44px 32px 38px;box-shadow:0 20px 50px rgba(23,52,91,.28);position:relative;overflow:hidden}}
-.bk-card:before,.bk-card:after{{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.08)}}
-.bk-card:before{{width:260px;height:260px;top:-90px;right:-70px}}
-.bk-card:after{{width:180px;height:180px;bottom:-70px;left:-50px}}
-.bk-icon{{width:88px;height:88px;margin:0 auto 18px;border-radius:50%;background:rgba(255,255,255,.16);
- display:flex;align-items:center;justify-content:center;font-size:44px;animation:bk-pulse 2.4s ease-in-out infinite}}
-@keyframes bk-pulse{{0%,100%{{transform:scale(1);box-shadow:0 0 0 0 rgba(255,255,255,.35)}}
- 50%{{transform:scale(1.06);box-shadow:0 0 0 18px rgba(255,255,255,0)}}}}
-.bk-title{{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;position:relative}}
-.bk-text{{font-size:1.05rem;line-height:1.6;opacity:.93;margin:0 auto;max-width:520px;position:relative}}
-.bk-bar{{height:6px;border-radius:6px;background:rgba(255,255,255,.2);margin:28px auto 0;max-width:260px;overflow:hidden;position:relative}}
-.bk-bar i{{display:block;height:100%;width:40%;border-radius:6px;background:#fff;animation:bk-slide 1.6s ease-in-out infinite}}
-@keyframes bk-slide{{0%{{margin-left:-40%}}100%{{margin-left:100%}}}}
-.bk-help{{margin-top:22px;background:#fff;border:1px solid #E3E8F0;border-radius:20px;padding:20px 22px;text-align:left;
- box-shadow:0 6px 20px rgba(23,52,91,.06)}}
-.bk-help b{{color:#17345B}}
-.bk-help p{{margin:.35rem 0 0;color:#34445A;font-size:.97rem;line-height:1.55}}
-.bk-nums{{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}}
-.bk-nums span{{background:#FDECEC;color:#B42323;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.95rem}}
-.bk-foot{{margin-top:16px;color:#6B7A90;font-size:.85rem}}
-@media(max-width:600px){{.bk-card{{padding:34px 20px 30px;border-radius:22px}}.bk-title{{font-size:1.55rem}}}}
+[data-testid="stSidebar"], [data-testid="stHeader"], header, footer, [data-testid="stToolbar"], .topbar, .notice-bar{{display:none !important}}
+.st-key-bakim_yetkili button, .st-key-bakim_yetkili button p{{color:rgba(255,255,255,.75) !important}}
+.stApp{{background:radial-gradient(1200px 700px at 15% -10%,#2f6fcf 0%,transparent 60%),
+ radial-gradient(900px 600px at 95% 10%,#3fb6d8 0%,transparent 55%),
+ linear-gradient(160deg,#0d2347 0%,#17345B 55%,#1d4a85 100%) !important}}
+.block-container{{max-width:760px !important;padding-top:6vh !important}}
+.bk-blob{{position:fixed;border-radius:50%;filter:blur(60px);opacity:.35;z-index:0;pointer-events:none;animation:bk-float 14s ease-in-out infinite}}
+.bk-b1{{width:340px;height:340px;background:#4aa3ff;top:8%;left:-80px}}
+.bk-b2{{width:300px;height:300px;background:#35d0c0;bottom:6%;right:-60px;animation-delay:-6s}}
+@keyframes bk-float{{0%,100%{{transform:translate(0,0)}}50%{{transform:translate(30px,-26px)}}}}
+.bk-card{{position:relative;z-index:1;text-align:center;color:#fff;background:rgba(255,255,255,.10);
+ border:1px solid rgba(255,255,255,.22);border-radius:32px;padding:46px 30px 36px;
+ box-shadow:0 30px 80px rgba(3,12,35,.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}}
+.bk-gear{{width:132px;height:132px;margin:0 auto 20px;position:relative}}
+.bk-gear svg{{width:100%;height:100%;overflow:visible}}
+.bk-spin{{transform-origin:66px 66px;animation:bk-rot 14s linear infinite}}
+.bk-spin2{{transform-origin:66px 66px;animation:bk-rot 9s linear infinite reverse}}
+@keyframes bk-rot{{to{{transform:rotate(360deg)}}}}
+.bk-title{{font-size:2.5rem;font-weight:800;letter-spacing:-.03em;margin:0 0 10px;color:#fff !important}}
+.bk-text{{font-size:1.08rem;line-height:1.65;color:rgba(255,255,255,.88) !important;margin:0 auto;max-width:520px}}
+.bk-bar{{height:7px;border-radius:7px;background:rgba(255,255,255,.18);margin:30px auto 0;max-width:300px;overflow:hidden}}
+.bk-bar i{{display:block;height:100%;width:38%;border-radius:7px;background:linear-gradient(90deg,#fff,#9fd4ff);animation:bk-slide 1.7s ease-in-out infinite}}
+@keyframes bk-slide{{0%{{margin-left:-38%}}100%{{margin-left:100%}}}}
+.bk-chips{{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px}}
+.bk-chip{{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:7px 15px;font-size:.88rem}}
+.bk-chip-time{{background:rgba(255,255,255,.95);color:#17345B;border-color:transparent}}
+.bk-help{{position:relative;z-index:1;margin-top:18px;background:rgba(255,255,255,.96);border-radius:24px;padding:22px 24px;text-align:left;box-shadow:0 18px 50px rgba(3,12,35,.30)}}
+.bk-help h4{{margin:0 0 4px;color:#17345B !important;font-size:1.05rem}}
+.bk-help p{{margin:0 0 12px;color:#34445A !important;font-size:.95rem;line-height:1.5}}
+.bk-soss{{display:flex;gap:10px;flex-wrap:wrap}}
+.bk-sos{{flex:1 1 170px;background:#FDECEC;border-radius:16px;padding:10px 14px}}
+.bk-sos b{{display:block;color:#B42323;font-size:1.25rem;letter-spacing:.01em}}
+.bk-sos span{{color:#7A1F1F;font-size:.8rem}}
+.bk-foot{{position:relative;z-index:1;margin:18px 0 6px;text-align:center;color:rgba(255,255,255,.65);font-size:.84rem}}
+@media(max-width:600px){{.bk-card{{padding:34px 18px 28px;border-radius:24px}}.bk-title{{font-size:1.85rem}}.bk-gear{{width:104px;height:104px}}}}
+@media(prefers-reduced-motion:reduce){{.bk-spin,.bk-spin2,.bk-blob,.bk-bar i{{animation:none}}}}
 </style>
-<div class="bk-wrap">
- <div class="bk-card">
-  <div class="bk-icon">🛠️</div>
-  <div class="bk-title">{html.escape(_tr("Bakımdayız"))}</div>
-  <p class="bk-text">{mesaj}</p>
-  <div class="bk-bar"><i></i></div>
+<div class="bk-blob bk-b1"></div><div class="bk-blob bk-b2"></div>
+<div class="bk-card">
+ <div class="bk-gear" role="img" aria-label="{html.escape(_tr("Bakım"))}">
+  <svg viewBox="0 0 132 132">
+   <g class="bk-spin"><circle cx="66" cy="66" r="58" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-dasharray="6 9" stroke-linecap="round"/></g>
+   <g class="bk-spin2"><circle cx="66" cy="66" r="44" fill="none" stroke="#9fd4ff" stroke-width="4" stroke-dasharray="20 14" stroke-linecap="round"/></g>
+   <circle cx="66" cy="66" r="30" fill="rgba(255,255,255,.95)"/>
+   <path d="M66 46 L82 52 V68 C82 78 74 85 66 89 C58 85 50 78 50 68 V52 Z" fill="#2A5DA8"/>
+   <path d="M58 67 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
  </div>
- <div class="bk-help">
-  <b>{html.escape(_tr("Acil bir durumdaysan beklemeyin"))}</b>
-  <p>{html.escape(_tr("Kendini veya bir arkadaşını tehlikede hissediyorsan hemen 112'yi ara ya da okuldaki rehberlik servisine git."))}</p>
-  <div class="bk-nums">{''.join(f'<span>{html.escape(n)} · {html.escape(_tr(a.split(" (")[0]))}</span>' for n, a in ACIL_HATLAR)}</div>
+ <div class="bk-title">{html.escape(_tr("Bakımdayız"))}</div>
+ <p class="bk-text">{mesaj}</p>
+ <div class="bk-bar"><i></i></div>
+ <div class="bk-chips">{donus_html}
+  <span class="bk-chip">🔒 {html.escape(_tr("Kimliğin kaydedilmez"))}</span>
+  <span class="bk-chip">🆘 {html.escape(_tr("Acil durumda 112 her zaman açık"))}</span>
  </div>
- <div class="bk-foot">Güvenli Okul · Bozüyük Fen Lisesi</div>
-</div>""", unsafe_allow_html=True)
+</div>
+<div class="bk-help">
+ <h4>{html.escape(_tr("Acil bir durumdaysan beklemeyin"))}</h4>
+ <p>{html.escape(_tr("Kendini veya bir arkadaşını tehlikede hissediyorsan hemen 112'yi ara ya da okuldaki rehberlik servisine git."))}</p>
+ <div class="bk-soss">{hatlar}</div>
+</div>
+<div class="bk-foot">Güvenli Okul · Bozüyük Fen Lisesi</div>""", unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1, 1, 1])
+    if c2.button(_tr("Yeniden dene"), key="bakim_yeniden", icon=":material/refresh:", width="stretch"):
+        st.rerun()
+    c2.button(_tr("Yetkili girişi"), key="bakim_yetkili", type="tertiary", on_click=sayfaya_git, args=("Kurucu girişi",), width="stretch")
 
 
 def altbilgi() -> None:
@@ -1718,9 +1749,10 @@ def sayfa_kurucu_paneli() -> None:
         if not bakim_acik:
             _bm = st.text_input("Ekranda görünecek mesaj (isteğe bağlı, en çok 200 karakter)", max_chars=200, key="kp_bakim_mesaj",
                                 placeholder=_tr("Örn. 15 dakika içinde döneceğiz."))
+            _bd = st.text_input("Tahmini dönüş (isteğe bağlı, örn. 16:30)", max_chars=30, key="kp_bakim_donus")
             _bo = st.checkbox("Siteyi bakım ekranına almak istediğimi anlıyorum", key="kp_bakim_onay")
             if st.button("Bakım modunu aç", disabled=not _bo, key="kp_bakim_ac"):
-                db.ayar_yaz("bakim_mesaji", _bm.strip()); db.ayar_yaz("bakim_modu", "1"); _kurucu_islem("Bakım modu açıldı")
+                db.ayar_yaz("bakim_mesaji", _bm.strip()); db.ayar_yaz("bakim_donus", _bd.strip()); db.ayar_yaz("bakim_modu", "1"); _kurucu_islem("Bakım modu açıldı")
                 ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bakım modu açıldı."; st.rerun()
         elif st.button("Bakım modunu kapat", type="primary", key="kp_bakim_kapat"):
             db.ayar_yaz("bakim_modu", "0"); _kurucu_islem("Bakım modu kapatıldı")
@@ -2029,7 +2061,7 @@ if db.ayar_getir("bakim_modu", "0") == "1":
     if _kurucu_mu:
         st.info(_tr("Bakım modu AÇIK: ziyaretçiler ve yöneticiler bakım ekranını görüyor. Kapatmak için Kurucu kontrol paneline gidin."))
     elif secili_sayfa != "Kurucu girişi":
-        bakim_ekrani(db.ayar_getir("bakim_mesaji", ""))
+        bakim_ekrani(db.ayar_getir("bakim_mesaji", ""), db.ayar_getir("bakim_donus", ""))
         st.stop()
 
 SAYFALAR[secili_sayfa]()

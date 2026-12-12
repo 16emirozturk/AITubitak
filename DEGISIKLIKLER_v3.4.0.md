@@ -101,3 +101,7 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Modern PDF rapor (rapor_modern.py, Kurucu kontrol paneli > Raporlar): 4 sayfa; kapak, genel görünüm (tür, risk, öncelik, ortam), zaman ve süreç (30 gün/12 ay grafikleri, durum, inceleme süreleri), yöntem ve sınırlar. TR/EN. Yalnızca toplu sayılar.
 - Güvenlik merkezi sadeleşti: "Kalıcı yedek kurulumu" ve "Güvenlik notları" kaldırıldı; parola özeti aracı kaldı (parolayı kendisi DEĞİŞTİRMEZ, yalnızca Secrets'a yapıştırılacak özet üretir). Uzak yedek kodu (uzak_yedek.py) pasif durur, Secrets'ta [yedek] yoksa hiçbir şey yapmaz.
 - Testler: 246 geçti (sentetik veri). Gerçek tarayıcıda bakım ekranı (masaüstü + 390 px) görsel olarak kontrol edildi; PDF 4 sayfa görsel kontrol edildi.
+
+## v3.14.0
+- Bakım ekranı yeniden tasarlandı: tam ekran gradyan arka plan, cam efektli kart, dönen kalkan simgesi, kayan ilerleme çubuğu, "Tahmini dönüş" (Kurucu panelinden isteğe bağlı), 112/183/MEBİM kartları, "Yeniden dene" ve "Yetkili girişi" düğmeleri (Kurucu bakım sırasında giriş yapabilir). Kenar çubuğu ve üst şerit yalnızca bu ekranda gizlenir. Hareket azaltma tercihi (prefers-reduced-motion) desteklenir.
+- Testler: 248 test (bakım modu testleri 2 yeni).
