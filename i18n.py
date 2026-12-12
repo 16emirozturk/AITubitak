@@ -2943,3 +2943,109 @@ for _row in _V35_ROWS:
     CATALOG[_row[0]] = _row[1]
     for _dil, _hedef in zip(("Deutsch", "Français", "Español", "العربية", "Azərbaycan dili"), _row[2:]):
         MULTI_CATALOG.setdefault(_dil, {})[_row[0]] = _hedef
+
+
+# v3.10 Kurucu paneli ve Güvenlik merkezi (İngilizce; diğer diller İngilizce yedekle gösterilir)
+_V310_EN = {
+    "Kurucu kontrol paneli": "Founder control panel",
+    "Güvenlik merkezi": "Security centre",
+    "Sistem durumu ve acil durum anahtarları. Hiçbir anahtar veri silmez; hepsi geri alınabilir ve yönetim günlüğüne yazılır.":
+        "System status and emergency switches. No switch deletes data; all can be reversed and are written to the management log.",
+    "Sistem durumu": "System status", "Acil durum anahtarları": "Emergency switches",
+    "Bu anahtarlar anında etki eder ve tek tıkla geri alınır. Her işlem Yönetim günlüğüne yazılır.":
+        "These switches take effect immediately and can be reversed with one click. Every action is written to the management log.",
+    "Toplam bildirim": "Total reports", "Açık yüksek riskli": "Open high-risk", "Karantinada": "In quarantine",
+    "Yapay zekâ analizli": "Analysed by AI", "Veritabanı boyutu": "Database size", "Şema sürümü": "Schema version",
+    "Uygulama sürümü": "Application version", "Çalışma modu": "Operating mode", "CANLI": "LIVE",
+    "Yapay zekâ Kurucu tarafından kapatıldı; yalnızca yerel kurallar çalışıyor.":
+        "AI was switched off by the founder; only local rules are running.",
+    "Yapay zekâ anahtarı tanımlı değil; yerel kurallar çalışıyor.": "No AI key is configured; local rules are running.",
+    "Yapay zekâ açık:": "AI is on:", "devre kesici açık (geçici hata)": "circuit breaker open (temporary error)",
+    "Son yapay zekâ hatası:": "Last AI error:",
+    "Yeni bildirim alımı": "New report intake", "Şu an: ": "Now: ", "AÇIK": "OPEN", "DURDURULDU": "STOPPED",
+    "Durdurulursa öğrenciler yeni bildirim gönderemez; mevcut kayıtlar, takip ve yönetici paneli çalışmaya devam eder. Öğrencilere 112 ve rehberlik servisi hatırlatılır.":
+        "If stopped, students cannot send new reports; existing records, tracking and the admin panel keep working. Students are reminded of 112 and the counselling office.",
+    "Öğrencilerin bildirim gönderemeyeceğini anlıyorum": "I understand students will not be able to send reports",
+    "Bildirim alımını durdur": "Stop report intake", "Bildirim alımını yeniden aç": "Reopen report intake",
+    "Yapay zekâ analizi": "AI analysis", "KAPALI (Kurucu)": "OFF (founder)", "Ayara göre": "Per settings",
+    "Kapatılırsa harici servise hiçbir metin gönderilmez, risk puanı yalnızca yerel kurallarla hesaplanır. Kota, maliyet veya gizlilik endişesinde kullanın.":
+        "If switched off, no text is sent to the external service and the risk score uses local rules only. Use it for quota, cost or privacy concerns.",
+    "Yapay zekâyı kapat": "Switch AI off", "Yapay zekâyı yeniden aç": "Switch AI back on",
+    "Duyuru": "Announcement", "YAYINDA": "PUBLISHED", "YOK": "NONE",
+    "Yayınlanan metin tüm sayfaların üstünde sarı uyarı olarak görünür. Kişisel bilgi yazmayın.":
+        "The published text appears as a yellow notice above every page. Do not write personal information.",
+    "Duyuru metni (en çok 300 karakter)": "Announcement text (max. 300 characters)",
+    "Duyuruyu yayınla": "Publish announcement", "Duyuruyu kaldır": "Remove announcement",
+    "Tüm oturumları kapat": "Close all sessions",
+    "Tüm Yönetici oturumlarını anında kapatır (hesap ele geçirildi şüphesinde). Sizin oturumunuz açık kalır; sonra parolaları değiştirmeniz önerilir (Güvenlik merkezi).":
+        "Immediately closes all Administrator sessions (if an account may be compromised). Your own session stays open; changing the passwords afterwards is recommended (Security centre).",
+    "Tüm yönetici oturumlarının kapanacağını anlıyorum": "I understand all administrator sessions will be closed",
+    "Tüm yönetici oturumlarını kapat": "Close all administrator sessions",
+    "Yeni bildirim alımı geçici olarak durduruldu. Lütfen daha sonra tekrar dene.":
+        "New report intake is temporarily stopped. Please try again later.",
+    "Acil bir tehlike varsa beklemeyin: 112'yi arayın veya rehberlik servisine gidin.":
+        "If there is immediate danger, do not wait: call 112 or go to the counselling office.",
+    "Güvenlik nedeniyle oturum kapatıldı. Yeniden giriş yapın.": "Session closed for security reasons. Please log in again.",
+    "Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Bu sayfa parola veya anahtar göstermez.":
+        "Security checklist, login attempts and a secure password-hash tool. This page never shows passwords or keys.",
+    "Güvenlik kontrol listesi": "Security checklist", "Durum": "Status", "Kontrol": "Check", "Açıklama": "Description",
+    "Tamam": "OK", "Uyarı": "Warning", "Sorun": "Problem", "Giriş denemeleri": "Login attempts",
+    "Başarılı giriş (24 saat)": "Successful logins (24 h)", "Başarısız giriş (24 saat)": "Failed logins (24 h)",
+    "Zaman": "Time", "Sonuç": "Result", "Başarılı": "Successful", "Başarısız": "Failed",
+    "Güvenli parola özeti aracı": "Secure password-hash tool",
+    "Yeni bir parola belirlemek için: parolayı yazın, üretilen özeti Streamlit Secrets içindeki ilgili hesabın password_hash alanına yapıştırıp uygulamayı yeniden başlatın. Parola kaydedilmez; yalnızca özeti ekranda görünür.":
+        "To set a new password: type it, paste the generated hash into the account's password_hash field in Streamlit Secrets and restart the app. The password is not stored; only its hash is shown.",
+    "Yeni parola": "New password", "Özet üret": "Generate hash",
+    "Parola yeterince güçlü değil:": "The password is not strong enough:",
+    "en az 12 karakter olmalı": "must be at least 12 characters", "en az bir büyük harf içermeli": "must contain an uppercase letter",
+    "en az bir küçük harf içermeli": "must contain a lowercase letter", "en az bir rakam içermeli": "must contain a digit",
+    "Özet hazır. Sadece Secrets'a yapıştırın, başka yere yazmayın.": "Hash ready. Paste it only into Secrets; do not write it anywhere else.",
+    "Güvenlik notları": "Security notes",
+    "Bağlantı şifrelemesini (HTTPS) barındırma hizmeti sağlar.": "Connection encryption (HTTPS) is provided by the hosting service.",
+    "Veritabanı dosyası uygulama tarafından şifrelenmez; düzenli yedek alın.": "The database file is not encrypted by the app; take regular backups.",
+    "API anahtarı ve parolalar yalnızca Streamlit Secrets içinde tutulmalıdır, GitHub'a yazılmamalıdır.":
+        "API keys and passwords must be kept only in Streamlit Secrets and never written to GitHub.",
+    "Hiçbir kayıt otomatik silinmez; karantina yalnızca görünüm ayrımıdır.": "No record is deleted automatically; quarantine is only a view separation.",
+}
+for _k, _v in _V310_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
+_V311_EN = {
+    "Bunu paylaşman cesaret ister, doğru olanı yaptın. Yaşadığın şey senin hatan değil. Bildirimin yetkili kişiler tarafından incelenecek. Konuşmak istersen güvendiğin bir yetişkine veya okul rehber öğretmenine gidebilirsin; acil bir tehlikede 112'yi ara.":
+        "Sharing this takes courage, and you did the right thing. What happened is not your fault. Your report will be reviewed by authorised staff. If you want to talk, you can go to an adult you trust or to the school counsellor; in immediate danger, call 112.",
+    "Veritabanı yedeği yok.": "There is no database backup.",
+    "Son yedek": "Last backup", "gün önce alındı. Yedek almanız önerilir.": "days ago. Taking a backup is recommended.",
+    "gün önce alındı.": "days ago.", "Yedek al ve indir": "Take backup and download", "SQLite yedeğini indir": "Download SQLite backup",
+    "Sistem sağlığı (son 14 gün)": "System health (last 14 days)", "Günlük bildirim sayısı": "Daily report count",
+    "Yapay zekâ: başarılı analiz ve hata sayısı": "AI: successful analyses and errors",
+    "Başarılı analiz": "Successful analysis", "Hata": "Error", "Yapay zekâ başarı oranı:": "AI success rate:",
+    "Son 14 günde bildirim yok; grafikler bildirim geldikçe dolacak.": "No reports in the last 14 days; the charts will fill as reports arrive.",
+}
+for _k, _v in _V311_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
+_V312_EN = {
+    "Kalıcı (uzak) yedek": "Persistent (remote) backup",
+    "Tanımlı değil. Site yeniden başlarsa kayıtlar silinebilir. Kurulum için Güvenlik merkezi'ndeki yönergeye bakın.":
+        "Not set up. If the site restarts, records may be lost. See the instructions in the Security centre.",
+    "Depo:": "Repository:", "son başarılı yedek:": "last successful backup:",
+    "bu çalışmada henüz yedek yazılmadı": "no backup has been written in this run yet",
+    "Değişiklik var; yedek birkaç dakika içinde yazılacak.": "There are changes; the backup will be written within a few minutes.",
+    "Son hata:": "Last error:", "Şimdi uzak yedekle": "Back up remotely now",
+    "Bağlantıyı ve şifre çözmeyi dene": "Test connection and decryption",
+    "Kalıcı yedek kurulumu": "Persistent backup setup",
+    "GitHub'da **özel (Private)** yeni bir depo açın (örn. guvenli-okul-yedek).": "Create a new **Private** repository on GitHub (e.g. guvenli-okul-yedek).",
+    "GitHub > Settings > Developer settings > Fine-grained tokens: yalnızca bu depo, izin: Contents = Read and write.":
+        "GitHub > Settings > Developer settings > Fine-grained tokens: this repository only, permission: Contents = Read and write.",
+    "Aşağıdan şifre anahtarı üretin ve güvenli bir yere (kâğıt/parola yöneticisi) ayrıca kaydedin. Anahtar kaybolursa yedek açılamaz.":
+        "Generate an encryption key below and also store it somewhere safe (paper/password manager). If the key is lost, the backup cannot be opened.",
+    "Streamlit Secrets'a [yedek] bölümünü ekleyin: github_token, depo (sahip/depo-adı), anahtar. Sonra uygulamayı yeniden başlatın.":
+        "Add a [yedek] section to Streamlit Secrets: github_token, depo (owner/repo-name), anahtar. Then restart the app.",
+    "Şifre anahtarı üret": "Generate encryption key",
+    "Bu anahtar yalnızca burada gösterilir. Secrets'a yapıştırın ve ayrıca güvenli bir yere kaydedin; sohbete veya GitHub'a yazmayın.":
+        "This key is shown only here. Paste it into Secrets and also store it somewhere safe; do not write it in chat or on GitHub.",
+}
+for _k, _v in _V312_EN.items():
+    CATALOG.setdefault(_k, _v)

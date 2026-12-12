@@ -210,6 +210,8 @@ SAYFA_YETKILERI = {
     # Toplu ve kimliksiz PDF raporu iki yönetim rolüne de açıktır.
     "PDF proje raporu": frozenset({"yonetici", "kurucu"}),
     "Yönetim günlüğü": frozenset({"kurucu"}),
+    "Kurucu kontrol paneli": frozenset({"kurucu"}),
+    "Güvenlik merkezi": frozenset({"kurucu"}),
     "Yedekleme ve geri yükleme": frozenset({"kurucu"}),
 }
 KORUMALI_SAYFALAR = frozenset(SAYFA_YETKILERI)

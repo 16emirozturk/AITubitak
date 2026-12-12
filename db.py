@@ -74,15 +74,32 @@ def gecen_saat(zaman: str) -> float:
 def baglanti():
     conn = sqlite3.connect(DB_YOLU, timeout=10)
     conn.row_factory = sqlite3.Row
+    degisti = False
     try:
         conn.execute("PRAGMA foreign_keys = ON")
+        ilk = conn.total_changes
         yield conn
         conn.commit()
+        degisti = conn.total_changes > ilk
     except BaseException:
         conn.rollback()
         raise
     finally:
         conn.close()
+    if degisti:
+        _degisti()
+
+
+DEGISIKLIK_KANCASI = None   # uzak yedek: veritabanı değişince arka planda yedek zamanlar (hata asla yayılmaz)
+
+
+def _degisti() -> None:
+    kanca = DEGISIKLIK_KANCASI
+    if kanca:
+        try:
+            kanca()
+        except Exception:
+            pass
 
 
 def takip_kodu_uret() -> str:
@@ -560,6 +577,75 @@ def denetim_ekle(aktor: str, islem: str, ayrinti: str = "") -> None:
         )
 
 
+# ------------------------------------------------- Kurucu: sistem ayarları ve güvenlik özeti
+def ayar_getir(anahtar: str, varsayilan: str = "") -> str:
+    """Kurucu panelinde değiştirilen geri alınabilir ayarlar (bildirim_alimi, yapay_zeka, duyuru...)."""
+    try:
+        with baglanti() as conn:
+            satir = conn.execute("SELECT deger FROM sistem_ayar WHERE anahtar = ?", (anahtar,)).fetchone()
+        return satir[0] if satir else varsayilan
+    except sqlite3.Error:
+        return varsayilan
+
+
+def ayar_yaz(anahtar: str, deger: str) -> None:
+    with baglanti() as conn:
+        conn.execute(
+            "INSERT INTO sistem_ayar (anahtar, deger, guncelleme) VALUES (?, ?, ?) "
+            "ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger, guncelleme = excluded.guncelleme",
+            (anahtar, str(deger), simdi()))
+
+
+def giris_ozeti(saat: int = 24) -> dict:
+    with baglanti() as conn:
+        satirlar = conn.execute(
+            "SELECT basarili, COUNT(*) FROM giris_denemeleri WHERE zaman >= ? GROUP BY basarili",
+            (_onceki(saat * 60),)).fetchall()
+    sayi = {int(b): int(n) for b, n in satirlar}
+    return {"basarili": sayi.get(1, 0), "basarisiz": sayi.get(0, 0)}
+
+
+def giris_denemeleri_getir(limit: int = 50) -> list[dict]:
+    with baglanti() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT zaman, basarili FROM giris_denemeleri ORDER BY id DESC LIMIT ?", (limit,))]
+
+
+def son_denetim_zamani(islem_parcasi: str) -> str | None:
+    with baglanti() as conn:
+        satir = conn.execute(
+            "SELECT zaman FROM denetim_kaydi WHERE islem LIKE ? ORDER BY id DESC LIMIT 1",
+            (f"%{islem_parcasi}%",)).fetchone()
+    return satir[0] if satir else None
+
+
+def ai_saglik(gun: int = 14) -> list[dict]:
+    """Gün gün: bildirim sayısı, yapay zekâ ile analiz edilen ve yapay zekâ hatası (anahtar/metin içermez)."""
+    esik = (datetime.now(TZ) - timedelta(days=gun - 1)).strftime("%Y-%m-%d")
+    with baglanti() as conn:
+        toplam = dict(conn.execute(
+            "SELECT substr(olusturma_zamani,1,10), COUNT(*) FROM bildirimler "
+            "WHERE substr(olusturma_zamani,1,10) >= ? GROUP BY 1", (esik,)).fetchall())
+        ai_ok = dict(conn.execute(
+            "SELECT substr(olusturma_zamani,1,10), COUNT(*) FROM bildirimler "
+            "WHERE ai_kaynagi NOT IN ('', 'bekliyor') AND substr(olusturma_zamani,1,10) >= ? GROUP BY 1",
+            (esik,)).fetchall())
+        hata = dict(conn.execute(
+            "SELECT substr(zaman,1,10), COUNT(*) FROM islem_gecmisi "
+            "WHERE islem = 'Yapay zekâ çağrısı başarısız' AND substr(zaman,1,10) >= ? GROUP BY 1",
+            (esik,)).fetchall())
+    gunler = [(datetime.now(TZ) - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(gun - 1, -1, -1)]
+    return [{"gun": g, "bildirim": int(toplam.get(g, 0)), "ai_basarili": int(ai_ok.get(g, 0)),
+             "ai_hata": int(hata.get(g, 0))} for g in gunler]
+
+
+def veritabani_boyutu() -> int:
+    try:
+        return DB_YOLU.stat().st_size
+    except OSError:
+        return 0
+
+
 def denetim_getir(limit: int = 300) -> list[dict]:
     with baglanti() as conn:
         return [dict(r) for r in conn.execute(
@@ -633,6 +719,8 @@ def anonim_hazirla() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS ek_kilit ("
                      "takip_no TEXT PRIMARY KEY REFERENCES bildirimler(takip_no), son_epoch REAL NOT NULL)")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_ek_takip ON ek_bilgiler(takip_no)")
+        conn.execute("CREATE TABLE IF NOT EXISTS sistem_ayar ("
+                     "anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL, guncelleme TEXT NOT NULL)")
 
 
 def anonim_kota_dolu_mu(jeton: str) -> bool:

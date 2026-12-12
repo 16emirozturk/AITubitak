@@ -83,3 +83,15 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Form radyo seçenekleri telefonda ve bilgisayarda aynı hizada (yatay seçenekler basamaklı kayıyordu).
 - Artık prototip/demo değil: `demo_modu` varsayılanı kapalı (yalnızca secrets'ta "true" ise DEMO etiketi çıkar); üst çubukta "CANLI" etiketi, "bağımsız çalışma alanı / gerçek okul sistemine bağlı değildir" uyarısı kalktı; Yardım merkezi notu yeniden yazıldı (7 dil), acil durumda 112 yönlendirmesi korundu.
 - 205 test geçti.
+
+## v3.10.0 — Kurucu paneli
+- Yeni sayfa **Kurucu kontrol paneli**: sistem durumu (kayıt sayıları, veritabanı boyutu, şema/uygulama sürümü, yapay zekâ durumu) ve geri alınabilir acil durum anahtarları: yeni bildirim alımını durdur/aç, yapay zekâyı kapat/aç, duyuru yayınla/kaldır, tüm yönetici oturumlarını kapat. Hiçbiri veri silmez; hepsi Yönetim günlüğüne yazılır.
+- Yeni sayfa **Güvenlik merkezi**: güvenlik kontrol listesi, son 24 saat giriş denemeleri, güvenli parola özeti (PBKDF2) üretme aracı (parola kaydedilmez), güvenlik notları. Yalnızca Kurucu rolü erişir.
+- Ayarlar `sistem_ayar` tablosunda (yeni tablo, mevcut veriye dokunmaz). 221 test geçti.
+
+
+## v3.10.0 – v3.12.0
+- v3.10: Kurucu kontrol paneli (bildirim alımını durdur, yapay zekâyı kapat, duyuru, tüm yönetici oturumlarını kapat) ve Güvenlik merkezi (kontrol listesi, giriş denemeleri, parola özeti aracı).
+- v3.11: Yedek hatırlatma uyarısı + tek tıkla yedek, sistem sağlığı grafikleri (14 gün), öğrenciye destek mesajı (takip kodu ekranı).
+- v3.12: Şifreli uzak yedek (uzak_yedek.py): veritabanı Fernet ile şifrelenip ÖZEL GitHub deposuna yazılır; site yeniden başlar ve veritabanı boşsa açılışta otomatik geri yüklenir. Token ve anahtar yalnızca Streamlit Secrets [yedek] bölümünde. Boş veritabanı yedeğin üzerine yazılmaz. Otomatik SİLME yok. Sahte GitHub API ile test edildi; gerçek GitHub ile denenmedi.
+- Testler: 232 geçti (pytest, sentetik veri).

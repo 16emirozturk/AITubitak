@@ -58,8 +58,13 @@ class LlmSonuc:
     kaynak: str          # örn. "gemini:gemini-2.5-flash"
 
 
+ZORLA_KAPALI = False   # Kurucu "yapay zekâyı kapat" anahtarı; uygulama her çalışmada veritabanından günceller
+
+
 def yapilandirma() -> dict | None:
     """secrets ([ai]) veya ortam değişkenlerinden okur; anahtar yoksa None (özellik kapalı)."""
+    if ZORLA_KAPALI:
+        return None
     ayar: dict = {}
     try:
         import streamlit as st

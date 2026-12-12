@@ -28,6 +28,8 @@ import guvenlik
 import hakaret_tespiti as ht
 import oncelik as onc
 import llm_analiz
+import kurucu_araclari
+import uzak_yedek
 import risk_analizi as risk
 import stil
 
@@ -48,6 +50,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
+APP_SURUMU = "3.12.0"
 ss = st.session_state
 
 
@@ -66,6 +69,8 @@ DEMO_MODU = _secret("uygulama", "demo_modu", "false").lower() == "true"
 def _veritabanini_hazirla() -> bool:
     db.hazirla()
     db.anonim_hazirla()   # v2.1: tam anonim akış tabloları (mevcut veriye dokunmaz)
+    uzak_yedek.acilista_geri_yukle()   # veritabanı boşsa (site yeniden başladıysa) son şifreli yedeği geri yükler
+    db.DEGISIKLIK_KANCASI = uzak_yedek.gonder_zamanla   # geri yüklemeden SONRA: boş veritabanı yedeğin üzerine yazılmasın
     return True
 
 
@@ -75,7 +80,7 @@ _veritabanini_hazirla()
 
 from i18n import (translate as _tr, format_timestamp, translate_structure, set_language, LANGUAGES, text_direction)
 
-for _k,_v in {"yonetici_giris":False,"yonetici_adi":"","yonetici_rol":"","son_etkinlik":0.0,"hatali_giris":0,"kilit_bitis":0.0,
+for _k,_v in {"yonetici_giris":False,"yonetici_adi":"","yonetici_rol":"","son_etkinlik":0.0,"giris_zamani":0.0,"hatali_giris":0,"kilit_bitis":0.0,
               "form_surumu":0,"son_bildirim":None,"ana_menu":"Genel bakış","dil":"Türkçe"}.items():
     ss.setdefault(_k,_v)
 set_language(ss.get("dil", "Türkçe"))
@@ -112,6 +117,13 @@ def oturumu_kapat_ve_giris_ac(ad: str) -> None:
     ss.ana_menu = ad
 
 
+def _oturum_epoch() -> float:
+    try:
+        return float(db.ayar_getir("oturum_epoch", "0") or 0)
+    except ValueError:
+        return 0.0
+
+
 def oturum_denetle() -> None:
     if ss.yonetici_giris:
         rol = str(ss.get("yonetici_rol", ""))
@@ -123,6 +135,9 @@ def oturum_denetle() -> None:
         if not etkin:
             oturumu_kapat("Yönetici hesabı devre dışı bırakıldı")
             flash("warning", "Hesap yapılandırması değiştiği için oturum kapatıldı.")
+        elif _oturum_epoch() > float(ss.get("giris_zamani", 0.0)):
+            oturumu_kapat("Kurucu tüm oturumları kapattı")
+            flash("warning", "Güvenlik nedeniyle oturum kapatıldı. Yeniden giriş yapın.")
         elif time.time() - ss.son_etkinlik > OTURUM_ZAMAN_ASIMI_SN:
             oturumu_kapat("Oturum zaman aşımı")
             flash("warning", "Hareketsizlik nedeniyle oturum kapatıldı.")
@@ -375,6 +390,9 @@ def sorguya_git(kod: str = "") -> None:
 def _bildirim_basari_karti(son: dict) -> None:
     with st.container(border=True):
         st.success("Bildirimin kaydedildi. Teşekkür ederiz.")
+        st.info("Bunu paylaşman cesaret ister, doğru olanı yaptın. Yaşadığın şey senin hatan değil. "
+                "Bildirimin yetkili kişiler tarafından incelenecek. Konuşmak istersen güvendiğin bir yetişkine "
+                "veya okul rehber öğretmenine gidebilirsin; acil bir tehlikede 112'yi ara.")
         st.write("**Gizli takip kodun.** Durumu ve ek bilgi eklemeyi bu kodla yaparsın. "
                  "Not al ya da ekran görüntüsü al; kod kaybolursa yeniden oluşturulamaz:")
         st.code(son["takip_no"])
@@ -406,6 +424,10 @@ def sayfa_yeni_bildirim() -> None:
     son = ss.get("son_bildirim")
     if son:
         _bildirim_basari_karti(son)
+        return
+    if db.ayar_getir("bildirim_alimi", "acik") == "kapali":
+        st.warning("Yeni bildirim alımı geçici olarak durduruldu. Lütfen daha sonra tekrar dene.")
+        st.info("Acil bir tehlike varsa beklemeyin: 112'yi arayın veya rehberlik servisine gidin.")
         return
     if not jeton:
         st.caption("Hazırlanıyor…")
@@ -440,6 +462,9 @@ def sayfa_yeni_bildirim() -> None:
         gonder = st.form_submit_button("Bildirimi gönder", type="primary")
 
     if not gonder:
+        return
+    if db.ayar_getir("bildirim_alimi", "acik") == "kapali":
+        st.error("Yeni bildirim alımı geçici olarak durduruldu. Lütfen daha sonra tekrar dene.")
         return
     if not aciklama.strip():
         st.error("Lütfen olayı anlat.")
@@ -565,7 +590,7 @@ def _rol_giris_sayfasi(rol: str) -> None:
         if aktif_rol == rol:
             st.success(_tr("Yönetici oturumu açık." if rol == "yonetici" else "Kurucu oturumu açık."))
             st.caption(f"{_tr('Aktif hesap:')} {ss.yonetici_adi}")
-            hedef = "Bildirim inceleme" if rol == "yonetici" else "Yönetim günlüğü"
+            hedef = "Bildirim inceleme" if rol == "yonetici" else "Kurucu kontrol paneli"
             st.button(_tr("Yetkili alanına git"), type="primary", on_click=sayfaya_git, args=(hedef,))
         else:
             mesaj = ("Şu anda Kurucu hesabı açık. Bu giriş türüne geçmek için önce mevcut oturumu kapatın."
@@ -619,6 +644,7 @@ def _rol_giris_sayfasi(rol: str) -> None:
             yonetici_adi=hesap["username"],
             yonetici_rol=rol,
             son_etkinlik=time.time(),
+            giris_zamani=time.time(),
             hatali_giris=0,
         )
         db.denetim_ekle(hesap["username"], f"{guvenlik.ROL_ETIKETLERI[rol]} girişi")
@@ -1518,6 +1544,212 @@ def sayfa_yonetim_gunlugu() -> None:
     altbilgi()
 
 
+def _kurucu_islem(islem: str, ayrinti: str = "") -> None:
+    db.denetim_ekle(ss.yonetici_adi, "Kurucu: " + islem, ayrinti)
+
+
+def sayfa_kurucu_paneli() -> None:
+    yonetici_gerekli("Kurucu kontrol paneli")
+    st.title("Kurucu kontrol paneli")
+    st.caption("Sistem durumu ve acil durum anahtarları. Hiçbir anahtar veri silmez; hepsi geri alınabilir ve yönetim günlüğüne yazılır.")
+    if ss.pop("_kurucu_not", None):
+        st.success(ss.pop("_kurucu_metin", "İşlem tamamlandı."))
+    ozet = db.istatistik_ozeti()
+    ai = llm_analiz.durum_ozeti()
+    yedek_gun = kurucu_araclari.gun_farki(db.son_denetim_zamani("Veritabanı yedeği alındı"), db.simdi())
+    if yedek_gun is None or yedek_gun > 7:
+        st.error("Veritabanı yedeği yok." if yedek_gun is None else
+                 f"{_tr('Son yedek')} {int(yedek_gun)} {_tr('gün önce alındı. Yedek almanız önerilir.')}")
+    else:
+        st.success(f"{_tr('Son yedek')} {int(yedek_gun)} {_tr('gün önce alındı.')}")
+    if st.button("Yedek al ve indir", key="kp_yedek_al", type="primary" if (yedek_gun is None or yedek_gun > 7) else "secondary"):
+        try:
+            veri = db.veritabani_yedegi_uret()
+            db.denetim_ekle(ss.yonetici_adi, "Veritabanı yedeği alındı", f"{len(veri)} bayt")
+            ss.yedek_hazir = {"veri": veri, "ad": f"guvenli_okul_yedek_{datetime.now(db.TZ):%Y%m%d_%H%M}.db"}
+        except Exception as exc:
+            ss.pop("yedek_hazir", None); st.error(f"Yedek alınamadı: {exc}")
+    if ss.get("yedek_hazir"):
+        st.download_button("SQLite yedeğini indir", ss.yedek_hazir["veri"], file_name=ss.yedek_hazir["ad"],
+                           mime="application/x-sqlite3", key="kp_yedek_indir")
+    uy = uzak_yedek.durum_ozeti()
+    with st.container(border=True):
+        st.markdown("**" + _tr("Kalıcı (uzak) yedek") + "**")
+        if not uy["etkin"]:
+            st.warning("Tanımlı değil. Site yeniden başlarsa kayıtlar silinebilir. Kurulum için Güvenlik merkezi'ndeki yönergeye bakın.")
+        else:
+            st.write(f"{_tr('Depo:')} `{uy['depo']}` · " + (f"{_tr('son başarılı yedek:')} {uy['son_basari']}" if uy["son_basari"] else _tr("bu çalışmada henüz yedek yazılmadı")))
+            if uy["bekleyen"]:
+                st.caption("Değişiklik var; yedek birkaç dakika içinde yazılacak.")
+            if uy["son_hata"]:
+                st.error(f"{_tr('Son hata:')} {uy['son_hata']}")
+            if uzak_yedek._durum.get("acilis"):
+                st.info(uzak_yedek._durum["acilis"])
+            u1, u2 = st.columns(2)
+            if u1.button("Şimdi uzak yedekle", key="kp_uzak_yedekle"):
+                ok, mesaj = uzak_yedek.simdi_yedekle()
+                _kurucu_islem("Uzak yedek alındı" if ok else "Uzak yedek başarısız", mesaj[:100])
+                (st.success if ok else st.error)(mesaj)
+            if u2.button("Bağlantıyı ve şifre çözmeyi dene", key="kp_uzak_dene"):
+                ok, mesaj = uzak_yedek.dene()
+                (st.success if ok else st.error)(mesaj)
+    st.subheader("Sistem durumu")
+    m = st.columns(4)
+    m[0].metric("Toplam bildirim", ozet.get("toplam", 0))
+    m[1].metric("Açık yüksek riskli", ozet.get("yuksek_risk_acik", 0))
+    m[2].metric("Karantinada", ozet.get("filtrelenen", 0))
+    m[3].metric("Yapay zekâ analizli", ozet.get("ai_analizli", 0))
+    m2 = st.columns(4)
+    m2[0].metric("Veritabanı boyutu", f"{db.veritabani_boyutu() / 1048576:.2f} MB")
+    m2[1].metric("Şema sürümü", db.SEMA_SURUMU)
+    m2[2].metric("Uygulama sürümü", APP_SURUMU)
+    m2[3].metric("Çalışma modu", "DEMO" if DEMO_MODU else "CANLI")
+    if llm_analiz.ZORLA_KAPALI:
+        st.warning("Yapay zekâ Kurucu tarafından kapatıldı; yalnızca yerel kurallar çalışıyor.")
+    elif ai["etkin"]:
+        st.info(f"{_tr('Yapay zekâ açık:')} {ai['saglayici']} · {ai['model'] or '-'}"
+                + (" · " + _tr("devre kesici açık (geçici hata)") if ai["devre_kesici"] else ""))
+    else:
+        st.info("Yapay zekâ anahtarı tanımlı değil; yerel kurallar çalışıyor.")
+    if ai.get("son_hata"):
+        st.caption(f"{_tr('Son yapay zekâ hatası:')} {ai['son_hata']}")
+
+    st.subheader("Sistem sağlığı (son 14 gün)")
+    saglik = db.ai_saglik(14)
+    if any(x["bildirim"] or x["ai_hata"] for x in saglik):
+        st.caption("Günlük bildirim sayısı")
+        st.bar_chart({x["gun"][5:]: x["bildirim"] for x in saglik}, height=180)
+        st.caption("Yapay zekâ: başarılı analiz ve hata sayısı")
+        st.bar_chart({_tr("Başarılı analiz"): {x["gun"][5:]: x["ai_basarili"] for x in saglik},
+                      _tr("Hata"): {x["gun"][5:]: x["ai_hata"] for x in saglik}}, height=180)
+        toplam_ai = sum(x["ai_basarili"] + x["ai_hata"] for x in saglik)
+        if toplam_ai:
+            st.caption(f"{_tr('Yapay zekâ başarı oranı:')} %{100 * sum(x['ai_basarili'] for x in saglik) / toplam_ai:.0f}")
+    else:
+        st.info("Son 14 günde bildirim yok; grafikler bildirim geldikçe dolacak.")
+
+    st.divider()
+    st.subheader("Acil durum anahtarları")
+    st.caption("Bu anahtarlar anında etki eder ve tek tıkla geri alınır. Her işlem Yönetim günlüğüne yazılır.")
+
+    alim_acik = db.ayar_getir("bildirim_alimi", "acik") != "kapali"
+    with st.container(border=True):
+        st.markdown("**" + _tr("Yeni bildirim alımı") + "**")
+        st.write(_tr("Şu an: ") + (_tr("AÇIK") if alim_acik else _tr("DURDURULDU")))
+        st.caption("Durdurulursa öğrenciler yeni bildirim gönderemez; mevcut kayıtlar, takip ve yönetici paneli çalışmaya devam eder. Öğrencilere 112 ve rehberlik servisi hatırlatılır.")
+        if alim_acik:
+            onay = st.checkbox("Öğrencilerin bildirim gönderemeyeceğini anlıyorum", key="kp_alim_onay")
+            if st.button("Bildirim alımını durdur", disabled=not onay, key="kp_alim_dur"):
+                db.ayar_yaz("bildirim_alimi", "kapali"); _kurucu_islem("Bildirim alımı durduruldu")
+                ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bildirim alımı durduruldu."; st.rerun()
+        elif st.button("Bildirim alımını yeniden aç", type="primary", key="kp_alim_ac"):
+            db.ayar_yaz("bildirim_alimi", "acik"); _kurucu_islem("Bildirim alımı yeniden açıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bildirim alımı yeniden açıldı."; st.rerun()
+
+    ai_kapali = db.ayar_getir("yapay_zeka", "acik") == "kapali"
+    with st.container(border=True):
+        st.markdown("**" + _tr("Yapay zekâ analizi") + "**")
+        st.write(_tr("Şu an: ") + (_tr("KAPALI (Kurucu)") if ai_kapali else _tr("Ayara göre")))
+        st.caption("Kapatılırsa harici servise hiçbir metin gönderilmez, risk puanı yalnızca yerel kurallarla hesaplanır. Kota, maliyet veya gizlilik endişesinde kullanın.")
+        if not ai_kapali:
+            if st.button("Yapay zekâyı kapat", key="kp_ai_kapat"):
+                db.ayar_yaz("yapay_zeka", "kapali"); _kurucu_islem("Yapay zekâ kapatıldı")
+                ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Yapay zekâ kapatıldı."; st.rerun()
+        elif st.button("Yapay zekâyı yeniden aç", type="primary", key="kp_ai_ac"):
+            db.ayar_yaz("yapay_zeka", "acik"); _kurucu_islem("Yapay zekâ yeniden açıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Yapay zekâ yeniden açıldı."; st.rerun()
+
+    with st.container(border=True):
+        st.markdown("**" + _tr("Duyuru") + "**")
+        duyuru_acik = db.ayar_getir("duyuru_acik", "0") == "1"
+        st.write(_tr("Şu an: ") + (_tr("YAYINDA") if duyuru_acik else _tr("YOK")))
+        st.caption("Yayınlanan metin tüm sayfaların üstünde sarı uyarı olarak görünür. Kişisel bilgi yazmayın.")
+        metin = st.text_area("Duyuru metni (en çok 300 karakter)", value=db.ayar_getir("duyuru", ""),
+                             max_chars=300, key="kp_duyuru_metin")
+        d1, d2 = st.columns(2)
+        if d1.button("Duyuruyu yayınla", type="primary", disabled=not metin.strip(), key="kp_duyuru_yayin"):
+            db.ayar_yaz("duyuru", metin.strip()); db.ayar_yaz("duyuru_acik", "1")
+            _kurucu_islem("Duyuru yayınlandı", metin.strip()[:120])
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Duyuru yayınlandı."; st.rerun()
+        if d2.button("Duyuruyu kaldır", disabled=not duyuru_acik, key="kp_duyuru_kaldir"):
+            db.ayar_yaz("duyuru_acik", "0"); _kurucu_islem("Duyuru kaldırıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Duyuru kaldırıldı."; st.rerun()
+
+    with st.container(border=True):
+        st.markdown("**" + _tr("Tüm oturumları kapat") + "**")
+        st.caption("Tüm Yönetici oturumlarını anında kapatır (hesap ele geçirildi şüphesinde). Sizin oturumunuz açık kalır; sonra parolaları değiştirmeniz önerilir (Güvenlik merkezi).")
+        onay2 = st.checkbox("Tüm yönetici oturumlarının kapanacağını anlıyorum", key="kp_oturum_onay")
+        if st.button("Tüm yönetici oturumlarını kapat", disabled=not onay2, key="kp_oturum_kapat"):
+            t = time.time()
+            db.ayar_yaz("oturum_epoch", repr(t)); ss.giris_zamani = t + 0.01
+            _kurucu_islem("Tüm yönetici oturumları kapatıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Tüm yönetici oturumları kapatıldı."; st.rerun()
+    altbilgi()
+
+
+def sayfa_guvenlik_merkezi() -> None:
+    yonetici_gerekli("Güvenlik merkezi")
+    st.title("Güvenlik merkezi")
+    st.caption("Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Bu sayfa parola veya anahtar göstermez.")
+    ai = llm_analiz.durum_ozeti()
+    hesap_u = {r: str(h.get("username", "")).casefold() for r, h in ROL_HESAPLARI.items()}
+    liste = kurucu_araclari.kontrol_listesi(
+        hesap_hatasi=ROL_HESAP_HATASI,
+        ayni_kullanici=len(hesap_u) == 2 and len(set(hesap_u.values())) == 1,
+        demo_modu=DEMO_MODU, ai_acik=bool(ai["etkin"]), ai_zorla_kapali=llm_analiz.ZORLA_KAPALI,
+        son_yedek_gun=kurucu_araclari.gun_farki(db.son_denetim_zamani("Veritabanı yedeği alındı"), db.simdi()),
+        basarisiz_24s=db.giris_ozeti(24)["basarisiz"],
+        bildirim_alimi_acik=db.ayar_getir("bildirim_alimi", "acik") != "kapali",
+        db_boyut_mb=db.veritabani_boyutu() / 1048576,
+        uzak_yedek=("yok" if not uzak_yedek.etkin_mi() else "hata" if uzak_yedek.durum_ozeti()["son_hata"] else "ok"))
+    etiket = {"ok": "Tamam", "uyari": "Uyarı", "hata": "Sorun"}
+    st.subheader("Güvenlik kontrol listesi")
+    st.dataframe([{"Durum": etiket[x["durum"]], "Kontrol": x["baslik"], "Açıklama": x["ayrinti"]} for x in liste],
+                 hide_index=True, width="stretch")
+    st.subheader("Giriş denemeleri")
+    g24 = db.giris_ozeti(24)
+    c1, c2 = st.columns(2)
+    c1.metric("Başarılı giriş (24 saat)", g24["basarili"])
+    c2.metric("Başarısız giriş (24 saat)", g24["basarisiz"])
+    deneme = db.giris_denemeleri_getir(30)
+    if deneme:
+        st.dataframe([{"Zaman": format_timestamp(r["zaman"], ss.get("dil")),
+                       "Sonuç": "Başarılı" if r["basarili"] else "Başarısız"} for r in deneme],
+                     hide_index=True, width="stretch")
+    st.subheader("Güvenli parola özeti aracı")
+    st.caption("Yeni bir parola belirlemek için: parolayı yazın, üretilen özeti Streamlit Secrets içindeki ilgili hesabın password_hash alanına yapıştırıp uygulamayı yeniden başlatın. Parola kaydedilmez; yalnızca özeti ekranda görünür.")
+    with st.form("parola_ozeti_formu"):
+        yeni = st.text_input("Yeni parola", type="password", key="yeni_parola_alani")
+        uret = st.form_submit_button("Özet üret")
+    if uret:
+        eksik = kurucu_araclari.parola_gucu(yeni)
+        if eksik:
+            st.error(_tr("Parola yeterince güçlü değil:") + " " + "; ".join(_tr(e) for e in eksik) + ".")
+        else:
+            st.code(guvenlik.parola_hashle(yeni), language="text")
+            _kurucu_islem("Parola özeti üretildi")
+            st.success("Özet hazır. Sadece Secrets'a yapıştırın, başka yere yazmayın.")
+    st.subheader("Kalıcı yedek kurulumu")
+    st.markdown(
+        "1. " + _tr("GitHub'da **özel (Private)** yeni bir depo açın (örn. guvenli-okul-yedek).") + "\n"
+        "2. " + _tr("GitHub > Settings > Developer settings > Fine-grained tokens: yalnızca bu depo, izin: Contents = Read and write.") + "\n"
+        "3. " + _tr("Aşağıdan şifre anahtarı üretin ve güvenli bir yere (kâğıt/parola yöneticisi) ayrıca kaydedin. Anahtar kaybolursa yedek açılamaz.") + "\n"
+        "4. " + _tr("Streamlit Secrets'a [yedek] bölümünü ekleyin: github_token, depo (sahip/depo-adı), anahtar. Sonra uygulamayı yeniden başlatın."))
+    if st.button("Şifre anahtarı üret", key="gm_anahtar_uret"):
+        ss["_yeni_yedek_anahtari"] = uzak_yedek.anahtar_uret()
+        _kurucu_islem("Yedek şifre anahtarı üretildi")
+    if ss.get("_yeni_yedek_anahtari"):
+        st.code(ss["_yeni_yedek_anahtari"], language="text")
+        st.warning("Bu anahtar yalnızca burada gösterilir. Secrets'a yapıştırın ve ayrıca güvenli bir yere kaydedin; sohbete veya GitHub'a yazmayın.")
+    st.subheader("Güvenlik notları")
+    st.markdown(
+        "- " + _tr("Bağlantı şifrelemesini (HTTPS) barındırma hizmeti sağlar.") + "\n"
+        "- " + _tr("Veritabanı dosyası uygulama tarafından şifrelenmez; düzenli yedek alın.") + "\n"
+        "- " + _tr("API anahtarı ve parolalar yalnızca Streamlit Secrets içinde tutulmalıdır, GitHub'a yazılmamalıdır.") + "\n"
+        "- " + _tr("Hiçbir kayıt otomatik silinmez; karantina yalnızca görünüm ayrımıdır."))
+    altbilgi()
+
+
 def sayfa_pdf_rapor() -> None:
     # PDF proje raporu hem Yönetici hem Kurucu rolüne açıktır;
     # bireysel bildirim açıklamaları ve takip kodları rapora alınmaz.
@@ -1597,6 +1829,8 @@ SAYFALAR = {
     "Yardım merkezi": sayfa_yardim,
     "Dil ve erişilebilirlik": sayfa_dil_erisim,
     "Yönetici bildirim merkezi": sayfa_bildirim_merkezi,
+    "Kurucu kontrol paneli": sayfa_kurucu_paneli,
+    "Güvenlik merkezi": sayfa_guvenlik_merkezi,
     "Yönetim günlüğü": sayfa_yonetim_gunlugu,
     "PDF proje raporu": sayfa_pdf_rapor,
     "Yedekleme ve geri yükleme": sayfa_yedekleme,
@@ -1606,6 +1840,7 @@ SAYFALAR = {
     "Güvenli kullanım": sayfa_guvenli_kullanim,
 }
 
+llm_analiz.ZORLA_KAPALI = db.ayar_getir("yapay_zeka", "acik") == "kapali"
 oturum_denetle()
 
 NAV = (
@@ -1617,7 +1852,8 @@ NAV = (
                  ("Yönetici bildirim merkezi", "notifications"))),
     ("ORTAK RAPORLAMA", (("İstatistikler", "bar_chart"), ("Trend ve ortam", "monitoring"),
                          ("PDF proje raporu", "picture_as_pdf"))),
-    ("KURUCU", (("Kurucu girişi", "key"), ("Yönetim günlüğü", "history"),
+    ("KURUCU", (("Kurucu girişi", "key"), ("Kurucu kontrol paneli", "monitor_heart"),
+                 ("Güvenlik merkezi", "security"), ("Yönetim günlüğü", "history"),
                  ("Yedekleme ve geri yükleme", "backup"))),
     ("KURUMSAL", (("Araştırma ve test", "science"), ("Güvenli kullanım", "verified_user"),
                   ("Gizlilik ve KVKK", "policy"),
@@ -1711,7 +1947,7 @@ with st.sidebar:
     else:
         st.caption("Ziyaretçi (giriş yapılmadı)")
     st.caption(_tr("Acil:") + " " + " · ".join(n for n, _ in ACIL_HATLAR))
-    st.caption(f"{_tr('Sürüm')} 3.9.0 · {_tr('Algılayıcı')} {ht.SURUM} · {onc.KURAL_SURUMU} · {risk.KURAL_SURUMU}")
+    st.caption(f"{_tr('Sürüm')} {APP_SURUMU} · {_tr('Algılayıcı')} {ht.SURUM} · {onc.KURAL_SURUMU} · {risk.KURAL_SURUMU}")
 
 st.markdown(
     f"<div class='topbar'><div class='crumb'>Güvenli Okul <span>/</span> <b>{html.escape(_tr(secili_sayfa))}</b></div>"
@@ -1721,6 +1957,9 @@ st.markdown(
 if DEMO_MODU:
     st.markdown("<div class='notice-bar'><span class='notice-dot'></span><span>Bağımsız çalışma alanı · Gerçek okul "
                 "sistemine bağlı değildir. Gerçek kişisel verileri girmeyin.</span></div>", unsafe_allow_html=True)
+_duyuru_metni = db.ayar_getir("duyuru", "") if db.ayar_getir("duyuru_acik", "0") == "1" else ""
+if _duyuru_metni:
+    st.warning(_duyuru_metni)
 flash_goster()
 
 SAYFALAR[secili_sayfa]()
