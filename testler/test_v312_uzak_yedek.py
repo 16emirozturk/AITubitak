@@ -140,3 +140,16 @@ def test_yapilandirma_yokken_uyari_ve_anahtar_uretme(temiz_veritabani, monkeypat
     at = _app("Kurucu kontrol paneli", rol="kurucu"); at.run()
     assert any("Tanımlı değil" in w.value for w in at.warning)
     assert uy.sifrele(b"x", uy.anahtar_uret())          # anahtar üretimi kodda duruyor (arayüz düğmesi v3.13'te kaldırıldı)
+
+
+def test_anahtar_olarak_uzun_yazi_kullanilabilir(temiz_veritabani, github, monkeypatch):
+    yazi = "kitap masa bulut 7241 yildiz nehir 9083"
+    monkeypatch.setenv("GUVENLI_OKUL_YEDEK_ANAHTAR", yazi)
+    _kayit()
+    assert uy.etkin_mi() and "yazıldı" in uy.yukle()
+    assert uy.indir().startswith(b"SQLite format 3")                  # aynı yazı = aynı anahtar
+    assert b"Sentetik deneme" not in github.dosya[1]
+    with pytest.raises(ValueError):
+        uy.coz(github.dosya[1], "baska bir uzun yazi 123456")        # farklı yazı çözemez
+    monkeypatch.setenv("GUVENLI_OKUL_YEDEK_ANAHTAR", "kisa")
+    assert not uy.etkin_mi()                                          # çok kısa yazı reddedilir

@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import base64
+import functools
+import hashlib
 import json
 import re
 import threading
@@ -32,6 +34,21 @@ _zamanlayici: threading.Timer | None = None
 
 
 # ------------------------------------------------------------------ yapılandırma
+@functools.lru_cache(maxsize=4)
+def _fernet_anahtari(anahtar: str) -> bytes:
+    """Secrets'taki `anahtar` ya hazır bir Fernet anahtarıdır ya da en az 16 karakterlik herhangi bir uzun yazıdır
+    (parola gibi); yazıdan PBKDF2 ile Fernet anahtarı türetilir. Aynı yazı = aynı anahtar (geri yükleme için şart)."""
+    try:
+        Fernet(anahtar.encode())
+        return anahtar.encode()
+    except Exception:
+        pass
+    if len(anahtar) < 16:
+        raise ValueError("Yedek anahtarı en az 16 karakter olmalı.")
+    ham = hashlib.pbkdf2_hmac("sha256", anahtar.encode("utf-8"), b"guvenli-okul-yedek-v1", 200_000, dklen=32)
+    return base64.urlsafe_b64encode(ham)
+
+
 def yapilandirma() -> dict | None:
     ayar: dict = {}
     try:
@@ -50,7 +67,7 @@ def yapilandirma() -> dict | None:
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", ayar["depo"]):
         return None
     try:
-        Fernet(ayar["anahtar"].encode())
+        _fernet_anahtari(ayar["anahtar"])
     except Exception:
         return None
     ayar.setdefault("dal", "main")
@@ -76,12 +93,12 @@ def durum_ozeti() -> dict:
 
 # ------------------------------------------------------------------ şifreleme
 def sifrele(veri: bytes, anahtar: str) -> bytes:
-    return Fernet(anahtar.encode()).encrypt(veri)
+    return Fernet(_fernet_anahtari(anahtar)).encrypt(veri)
 
 
 def coz(sifreli: bytes, anahtar: str) -> bytes:
     try:
-        return Fernet(anahtar.encode()).decrypt(sifreli)
+        return Fernet(_fernet_anahtari(anahtar)).decrypt(sifreli)
     except InvalidToken as exc:
         raise ValueError("Yedek çözülemedi: şifre anahtarı yanlış veya dosya bozuk.") from exc
 

@@ -122,3 +122,7 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - **Aktif oturumlar:** `oturum_kaydi` tablosu; Kurucu paneli'nde son 30 dk açık oturumlar listelenir, tek tek kapatılabilir (kapatılan kişi sonraki işleminde çıkar); "Tüm oturumları kapat" bu tabloyu da günceller.
 - `hazirla()` artık `sistem_ayar` tablosunu da oluşturur. Otomatik veri silme eklenmedi.
 - Testler: 287 geçti (22 yeni). Canlı sitede ve gerçek Authenticator ile DENENMEDİ.
+
+## v3.16.1
+- Şifreli GitHub yedeği (`[yedek]` Secrets bölümü) için `anahtar` artık hazır Fernet anahtarı yerine en az 16 karakterlik herhangi bir uzun yazı olabilir (PBKDF2 ile türetilir). Aynı yazı = aynı anahtar; yazı kaybolursa yedek açılamaz. Kurulum: özel GitHub deposu + tek depoya `Contents: Read and write` izni olan token + Secrets.
+- Gerçek GitHub ile DENENMEDİ (yalnızca sahte API ile test edildi).
