@@ -30,6 +30,7 @@ import oncelik as onc
 import llm_analiz
 import kurucu_araclari
 import uzak_yedek
+import rapor_modern
 import risk_analizi as risk
 import stil
 
@@ -50,7 +51,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.12.0"
+APP_SURUMU = "3.13.0"
 ss = st.session_state
 
 
@@ -192,6 +193,51 @@ def yonetici_gerekli(sayfa_adi: str) -> None:
         st.button(_tr(dugme_metni), type="primary", on_click=sayfaya_git, args=(hedef,))
     altbilgi()
     st.stop()
+
+
+def bakim_ekrani(ozel_mesaj: str = "") -> None:
+    """Modern 'bakımdayız' ekranı. Acil durum numaraları HER ZAMAN görünür."""
+    mesaj = html.escape(ozel_mesaj.strip()) if ozel_mesaj.strip() else html.escape(_tr("Sistemi daha iyi hale getirmek için kısa bir bakım yapıyoruz. Birazdan tekrar burada olacağız."))
+    st.markdown(f"""
+<style>
+.bk-wrap{{max-width:680px;margin:6vh auto 3vh;text-align:center}}
+.bk-card{{background:linear-gradient(135deg,#17345B 0%,#2A5DA8 60%,#3F8CCB 100%);color:#fff;border-radius:28px;
+ padding:44px 32px 38px;box-shadow:0 20px 50px rgba(23,52,91,.28);position:relative;overflow:hidden}}
+.bk-card:before,.bk-card:after{{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.08)}}
+.bk-card:before{{width:260px;height:260px;top:-90px;right:-70px}}
+.bk-card:after{{width:180px;height:180px;bottom:-70px;left:-50px}}
+.bk-icon{{width:88px;height:88px;margin:0 auto 18px;border-radius:50%;background:rgba(255,255,255,.16);
+ display:flex;align-items:center;justify-content:center;font-size:44px;animation:bk-pulse 2.4s ease-in-out infinite}}
+@keyframes bk-pulse{{0%,100%{{transform:scale(1);box-shadow:0 0 0 0 rgba(255,255,255,.35)}}
+ 50%{{transform:scale(1.06);box-shadow:0 0 0 18px rgba(255,255,255,0)}}}}
+.bk-title{{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin:0 0 10px;position:relative}}
+.bk-text{{font-size:1.05rem;line-height:1.6;opacity:.93;margin:0 auto;max-width:520px;position:relative}}
+.bk-bar{{height:6px;border-radius:6px;background:rgba(255,255,255,.2);margin:28px auto 0;max-width:260px;overflow:hidden;position:relative}}
+.bk-bar i{{display:block;height:100%;width:40%;border-radius:6px;background:#fff;animation:bk-slide 1.6s ease-in-out infinite}}
+@keyframes bk-slide{{0%{{margin-left:-40%}}100%{{margin-left:100%}}}}
+.bk-help{{margin-top:22px;background:#fff;border:1px solid #E3E8F0;border-radius:20px;padding:20px 22px;text-align:left;
+ box-shadow:0 6px 20px rgba(23,52,91,.06)}}
+.bk-help b{{color:#17345B}}
+.bk-help p{{margin:.35rem 0 0;color:#34445A;font-size:.97rem;line-height:1.55}}
+.bk-nums{{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}}
+.bk-nums span{{background:#FDECEC;color:#B42323;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.95rem}}
+.bk-foot{{margin-top:16px;color:#6B7A90;font-size:.85rem}}
+@media(max-width:600px){{.bk-card{{padding:34px 20px 30px;border-radius:22px}}.bk-title{{font-size:1.55rem}}}}
+</style>
+<div class="bk-wrap">
+ <div class="bk-card">
+  <div class="bk-icon">🛠️</div>
+  <div class="bk-title">{html.escape(_tr("Bakımdayız"))}</div>
+  <p class="bk-text">{mesaj}</p>
+  <div class="bk-bar"><i></i></div>
+ </div>
+ <div class="bk-help">
+  <b>{html.escape(_tr("Acil bir durumdaysan beklemeyin"))}</b>
+  <p>{html.escape(_tr("Kendini veya bir arkadaşını tehlikede hissediyorsan hemen 112'yi ara ya da okuldaki rehberlik servisine git."))}</p>
+  <div class="bk-nums">{''.join(f'<span>{html.escape(n)} · {html.escape(_tr(a.split(" (")[0]))}</span>' for n, a in ACIL_HATLAR)}</div>
+ </div>
+ <div class="bk-foot">Güvenli Okul · Bozüyük Fen Lisesi</div>
+</div>""", unsafe_allow_html=True)
 
 
 def altbilgi() -> None:
@@ -425,7 +471,7 @@ def sayfa_yeni_bildirim() -> None:
     if son:
         _bildirim_basari_karti(son)
         return
-    if db.ayar_getir("bildirim_alimi", "acik") == "kapali":
+    if db.ayar_getir("bildirim_alimi", "acik") == "kapali" or db.ayar_getir("bakim_modu", "0") == "1":
         st.warning("Yeni bildirim alımı geçici olarak durduruldu. Lütfen daha sonra tekrar dene.")
         st.info("Acil bir tehlike varsa beklemeyin: 112'yi arayın veya rehberlik servisine gidin.")
         return
@@ -463,7 +509,7 @@ def sayfa_yeni_bildirim() -> None:
 
     if not gonder:
         return
-    if db.ayar_getir("bildirim_alimi", "acik") == "kapali":
+    if db.ayar_getir("bildirim_alimi", "acik") == "kapali" or db.ayar_getir("bakim_modu", "0") == "1":
         st.error("Yeni bildirim alımı geçici olarak durduruldu. Lütfen daha sonra tekrar dene.")
         return
     if not aciklama.strip():
@@ -1576,7 +1622,7 @@ def sayfa_kurucu_paneli() -> None:
     with st.container(border=True):
         st.markdown("**" + _tr("Kalıcı (uzak) yedek") + "**")
         if not uy["etkin"]:
-            st.warning("Tanımlı değil. Site yeniden başlarsa kayıtlar silinebilir. Kurulum için Güvenlik merkezi'ndeki yönergeye bakın.")
+            st.warning("Tanımlı değil. Site yeniden başlarsa kayıtlar silinebilir; bu yüzden düzenli olarak yedek indirin.")
         else:
             st.write(f"{_tr('Depo:')} `{uy['depo']}` · " + (f"{_tr('son başarılı yedek:')} {uy['son_basari']}" if uy["son_basari"] else _tr("bu çalışmada henüz yedek yazılmadı")))
             if uy["bekleyen"]:
@@ -1629,6 +1675,24 @@ def sayfa_kurucu_paneli() -> None:
         st.info("Son 14 günde bildirim yok; grafikler bildirim geldikçe dolacak.")
 
     st.divider()
+    st.subheader("Raporlar")
+    st.caption("Okul yönetimi ve TÜBİTAK raporu için modern, çok sayfalı rapor. Yalnızca toplu sayılar içerir; kişisel bilgi ve takip kodu yoktur.")
+    _rd = st.radio("Rapor dili", ["Türkçe", "English"], horizontal=True, key="kp_modern_dil",
+                   index=1 if ss.get("dil") == "English" else 0)
+    if st.button("Modern raporu oluştur", type="primary", key="kp_modern_uret"):
+        try:
+            with st.spinner(_tr("Rapor hazırlanıyor…")):
+                ss["modern_rapor"] = {"dil": _rd, "veri": rapor_modern.modern_rapor(_rd),
+                                      "ad": f"guvenli_okul_{'report' if _rd == 'English' else 'rapor'}_{datetime.now(db.TZ):%Y%m%d_%H%M}.pdf"}
+            _kurucu_islem("Modern rapor oluşturuldu", _rd)
+        except Exception as exc:
+            ss.pop("modern_rapor", None); st.error(f"{_tr('Rapor oluşturulamadı:')} {exc}")
+    if ss.get("modern_rapor"):
+        st.success(_tr("Rapor hazır. Raporun dili:") + f" {ss['modern_rapor']['dil']}")
+        st.download_button("Raporu indir (PDF)", ss["modern_rapor"]["veri"], file_name=ss["modern_rapor"]["ad"],
+                           mime="application/pdf", key="kp_modern_indir")
+
+    st.divider()
     st.subheader("Acil durum anahtarları")
     st.caption("Bu anahtarlar anında etki eder ve tek tıkla geri alınır. Her işlem Yönetim günlüğüne yazılır.")
 
@@ -1645,6 +1709,22 @@ def sayfa_kurucu_paneli() -> None:
         elif st.button("Bildirim alımını yeniden aç", type="primary", key="kp_alim_ac"):
             db.ayar_yaz("bildirim_alimi", "acik"); _kurucu_islem("Bildirim alımı yeniden açıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bildirim alımı yeniden açıldı."; st.rerun()
+
+    bakim_acik = db.ayar_getir("bakim_modu", "0") == "1"
+    with st.container(border=True):
+        st.markdown("**" + _tr("Bakım modu") + "**")
+        st.write(_tr("Şu an: ") + (_tr("AÇIK") if bakim_acik else _tr("KAPALI")))
+        st.caption("Açıkken ziyaretçiler ve yöneticiler modern bir \"Bakımdayız\" ekranı görür (112 ve destek hatları her zaman görünür). Yalnızca Kurucu girişi çalışır. Güncelleme yaparken kullanın; tek tıkla geri alınır.")
+        if not bakim_acik:
+            _bm = st.text_input("Ekranda görünecek mesaj (isteğe bağlı, en çok 200 karakter)", max_chars=200, key="kp_bakim_mesaj",
+                                placeholder=_tr("Örn. 15 dakika içinde döneceğiz."))
+            _bo = st.checkbox("Siteyi bakım ekranına almak istediğimi anlıyorum", key="kp_bakim_onay")
+            if st.button("Bakım modunu aç", disabled=not _bo, key="kp_bakim_ac"):
+                db.ayar_yaz("bakim_mesaji", _bm.strip()); db.ayar_yaz("bakim_modu", "1"); _kurucu_islem("Bakım modu açıldı")
+                ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bakım modu açıldı."; st.rerun()
+        elif st.button("Bakım modunu kapat", type="primary", key="kp_bakim_kapat"):
+            db.ayar_yaz("bakim_modu", "0"); _kurucu_islem("Bakım modu kapatıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bakım modu kapatıldı."; st.rerun()
 
     ai_kapali = db.ayar_getir("yapay_zeka", "acik") == "kapali"
     with st.container(border=True):
@@ -1729,24 +1809,6 @@ def sayfa_guvenlik_merkezi() -> None:
             st.code(guvenlik.parola_hashle(yeni), language="text")
             _kurucu_islem("Parola özeti üretildi")
             st.success("Özet hazır. Sadece Secrets'a yapıştırın, başka yere yazmayın.")
-    st.subheader("Kalıcı yedek kurulumu")
-    st.markdown(
-        "1. " + _tr("GitHub'da **özel (Private)** yeni bir depo açın (örn. guvenli-okul-yedek).") + "\n"
-        "2. " + _tr("GitHub > Settings > Developer settings > Fine-grained tokens: yalnızca bu depo, izin: Contents = Read and write.") + "\n"
-        "3. " + _tr("Aşağıdan şifre anahtarı üretin ve güvenli bir yere (kâğıt/parola yöneticisi) ayrıca kaydedin. Anahtar kaybolursa yedek açılamaz.") + "\n"
-        "4. " + _tr("Streamlit Secrets'a [yedek] bölümünü ekleyin: github_token, depo (sahip/depo-adı), anahtar. Sonra uygulamayı yeniden başlatın."))
-    if st.button("Şifre anahtarı üret", key="gm_anahtar_uret"):
-        ss["_yeni_yedek_anahtari"] = uzak_yedek.anahtar_uret()
-        _kurucu_islem("Yedek şifre anahtarı üretildi")
-    if ss.get("_yeni_yedek_anahtari"):
-        st.code(ss["_yeni_yedek_anahtari"], language="text")
-        st.warning("Bu anahtar yalnızca burada gösterilir. Secrets'a yapıştırın ve ayrıca güvenli bir yere kaydedin; sohbete veya GitHub'a yazmayın.")
-    st.subheader("Güvenlik notları")
-    st.markdown(
-        "- " + _tr("Bağlantı şifrelemesini (HTTPS) barındırma hizmeti sağlar.") + "\n"
-        "- " + _tr("Veritabanı dosyası uygulama tarafından şifrelenmez; düzenli yedek alın.") + "\n"
-        "- " + _tr("API anahtarı ve parolalar yalnızca Streamlit Secrets içinde tutulmalıdır, GitHub'a yazılmamalıdır.") + "\n"
-        "- " + _tr("Hiçbir kayıt otomatik silinmez; karantina yalnızca görünüm ayrımıdır."))
     altbilgi()
 
 
@@ -1961,6 +2023,14 @@ _duyuru_metni = db.ayar_getir("duyuru", "") if db.ayar_getir("duyuru_acik", "0")
 if _duyuru_metni:
     st.warning(_duyuru_metni)
 flash_goster()
+
+if db.ayar_getir("bakim_modu", "0") == "1":
+    _kurucu_mu = bool(ss.get("yonetici_giris")) and ss.get("yonetici_rol") == "kurucu"
+    if _kurucu_mu:
+        st.info(_tr("Bakım modu AÇIK: ziyaretçiler ve yöneticiler bakım ekranını görüyor. Kapatmak için Kurucu kontrol paneline gidin."))
+    elif secili_sayfa != "Kurucu girişi":
+        bakim_ekrani(db.ayar_getir("bakim_mesaji", ""))
+        st.stop()
 
 SAYFALAR[secili_sayfa]()
 if secili_sayfa in ("Genel bakış", "Yeni bildirim", "Bildirim sorgula", "Yönetici girişi", "Kurucu girişi",

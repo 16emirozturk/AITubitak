@@ -139,7 +139,4 @@ def test_yapilandirma_yokken_uyari_ve_anahtar_uretme(temiz_veritabani, monkeypat
         monkeypatch.delenv(f"GUVENLI_OKUL_YEDEK_{k}", raising=False)
     at = _app("Kurucu kontrol paneli", rol="kurucu"); at.run()
     assert any("Tanımlı değil" in w.value for w in at.warning)
-    g = _app("Güvenlik merkezi", rol="kurucu"); g.run()
-    [b for b in g.button if "Şifre anahtarı üret" in b.label][0].click().run()
-    anahtar = [c.value for c in g.code if len(c.value) == 44]
-    assert anahtar and uy.sifrele(b"x", anahtar[0])
+    assert uy.sifrele(b"x", uy.anahtar_uret())          # anahtar üretimi kodda duruyor (arayüz düğmesi v3.13'te kaldırıldı)

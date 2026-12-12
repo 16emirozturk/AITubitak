@@ -95,3 +95,9 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - v3.11: Yedek hatırlatma uyarısı + tek tıkla yedek, sistem sağlığı grafikleri (14 gün), öğrenciye destek mesajı (takip kodu ekranı).
 - v3.12: Şifreli uzak yedek (uzak_yedek.py): veritabanı Fernet ile şifrelenip ÖZEL GitHub deposuna yazılır; site yeniden başlar ve veritabanı boşsa açılışta otomatik geri yüklenir. Token ve anahtar yalnızca Streamlit Secrets [yedek] bölümünde. Boş veritabanı yedeğin üzerine yazılmaz. Otomatik SİLME yok. Sahte GitHub API ile test edildi; gerçek GitHub ile denenmedi.
 - Testler: 232 geçti (pytest, sentetik veri).
+
+## v3.13.0
+- Bakım modu (Kurucu kontrol paneli): açıkken ziyaretçi ve yöneticiler modern "Bakımdayız" ekranını görür (isteğe bağlı mesaj; 112/183/MEBİM her zaman görünür), yeni bildirim gönderilemez; yalnızca Kurucu girişi çalışır. Tek tıkla kapanır, yönetim günlüğüne yazılır.
+- Modern PDF rapor (rapor_modern.py, Kurucu kontrol paneli > Raporlar): 4 sayfa; kapak, genel görünüm (tür, risk, öncelik, ortam), zaman ve süreç (30 gün/12 ay grafikleri, durum, inceleme süreleri), yöntem ve sınırlar. TR/EN. Yalnızca toplu sayılar.
+- Güvenlik merkezi sadeleşti: "Kalıcı yedek kurulumu" ve "Güvenlik notları" kaldırıldı; parola özeti aracı kaldı (parolayı kendisi DEĞİŞTİRMEZ, yalnızca Secrets'a yapıştırılacak özet üretir). Uzak yedek kodu (uzak_yedek.py) pasif durur, Secrets'ta [yedek] yoksa hiçbir şey yapmaz.
+- Testler: 246 geçti (sentetik veri). Gerçek tarayıcıda bakım ekranı (masaüstü + 390 px) görsel olarak kontrol edildi; PDF 4 sayfa görsel kontrol edildi.

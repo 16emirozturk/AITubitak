@@ -3049,3 +3049,33 @@ _V312_EN = {
 }
 for _k, _v in _V312_EN.items():
     CATALOG.setdefault(_k, _v)
+
+
+_V313_EN = {
+    "Bakım modu": "Maintenance mode", "Bakımdayız": "We are under maintenance",
+    "Sistemi daha iyi hale getirmek için kısa bir bakım yapıyoruz. Birazdan tekrar burada olacağız.":
+        "We are doing a short maintenance to make the system better. We will be back shortly.",
+    "Acil bir durumdaysan beklemeyin": "If this is an emergency, do not wait",
+    "Kendini veya bir arkadaşını tehlikede hissediyorsan hemen 112'yi ara ya da okuldaki rehberlik servisine git.":
+        "If you or a friend feels in danger, call 112 right away or go to the school guidance service.",
+    "Acil Çağrı Merkezi": "Emergency Call Centre", "ALO Sosyal Destek Hattı": "ALO Social Support Line", "MEB İletişim Merkezi": "MoNE Contact Centre",
+    "KAPALI": "OFF",
+    "Bakım modu AÇIK: ziyaretçiler ve yöneticiler bakım ekranını görüyor. Kapatmak için Kurucu kontrol paneline gidin.":
+        "Maintenance mode is ON: visitors and administrators see the maintenance screen. Go to the Founder control panel to turn it off.",
+    "Açıkken ziyaretçiler ve yöneticiler modern bir \"Bakımdayız\" ekranı görür (112 ve destek hatları her zaman görünür). Yalnızca Kurucu girişi çalışır. Güncelleme yaparken kullanın; tek tıkla geri alınır.":
+        "While on, visitors and administrators see a modern \"We are under maintenance\" screen (112 and support lines are always visible). Only the Founder login works. Use it while updating; one click undoes it.",
+    "Ekranda görünecek mesaj (isteğe bağlı, en çok 200 karakter)": "Message to show on the screen (optional, max 200 characters)",
+    "Örn. 15 dakika içinde döneceğiz.": "E.g. We will be back in 15 minutes.",
+    "Siteyi bakım ekranına almak istediğimi anlıyorum": "I understand the site will show the maintenance screen",
+    "Bakım modunu aç": "Turn maintenance mode on", "Bakım modunu kapat": "Turn maintenance mode off",
+    "Bakım modu açıldı.": "Maintenance mode turned on.", "Bakım modu kapatıldı.": "Maintenance mode turned off.",
+    "Raporlar": "Reports",
+    "Okul yönetimi ve TÜBİTAK raporu için modern, çok sayfalı rapor. Yalnızca toplu sayılar içerir; kişisel bilgi ve takip kodu yoktur.":
+        "A modern multi-page report for school management and the TÜBİTAK report. It contains aggregate counts only; no personal data or tracking codes.",
+    "Modern raporu oluştur": "Create modern report", "Rapor hazırlanıyor…": "Preparing the report…",
+    "Rapor oluşturulamadı:": "Report could not be created:", "Raporu indir (PDF)": "Download report (PDF)",
+    "Tanımlı değil. Site yeniden başlarsa kayıtlar silinebilir; bu yüzden düzenli olarak yedek indirin.":
+        "Not set up. If the site restarts, records may be lost; so download backups regularly.",
+}
+for _k, _v in _V313_EN.items():
+    CATALOG.setdefault(_k, _v)

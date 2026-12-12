@@ -35,7 +35,7 @@ import hakaret_tespiti as ht
 import oncelik as onc
 import llm_analiz
 import risk_analizi as risk
-from sabitler import BIRIMLER, DURUMLAR, OLAY_TURLERI, ONCELIKLER
+from sabitler import BIRIMLER, DURUMLAR, OLAY_TURLERI, ONCELIKLER, ORTAMLAR
 
 DB_YOLU = Path(os.environ.get("GUVENLI_OKUL_DB", Path(__file__).with_name("guvenli_okul_demo.db")))
 TZ = ZoneInfo("Europe/Istanbul")
@@ -637,6 +637,26 @@ def ai_saglik(gun: int = 14) -> list[dict]:
     gunler = [(datetime.now(TZ) - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(gun - 1, -1, -1)]
     return [{"gun": g, "bildirim": int(toplam.get(g, 0)), "ai_basarili": int(ai_ok.get(g, 0)),
              "ai_hata": int(hata.get(g, 0))} for g in gunler]
+
+
+def rapor_ek_ozet() -> dict:
+    """Modern rapor için toplu ek sayımlar (kimliksiz): ortam dağılımı ve son 12 ay."""
+    with baglanti() as conn:
+        ortam = {r[0]: int(r[1]) for r in conn.execute("SELECT ortam, COUNT(*) FROM bildirimler GROUP BY ortam")}
+        aylik = {r[0]: int(r[1]) for r in conn.execute(
+            "SELECT substr(olusturma_zamani,1,7) a, COUNT(*) FROM bildirimler GROUP BY a ORDER BY a")}
+        ilk = conn.execute("SELECT MIN(substr(olusturma_zamani,1,10)), MAX(substr(olusturma_zamani,1,10)) FROM bildirimler").fetchone()
+    simdi = datetime.now(TZ)
+    aylar = []
+    y, m = simdi.year, simdi.month
+    for _ in range(12):
+        aylar.append(f"{y:04d}-{m:02d}")
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    aylar.reverse()
+    return {"ortam": {o: ortam.get(o, 0) for o in ORTAMLAR}, "aylik": [(a, aylik.get(a, 0)) for a in aylar],
+            "ilk_tarih": ilk[0] or "", "son_tarih": ilk[1] or ""}
 
 
 def veritabani_boyutu() -> int:
