@@ -31,7 +31,8 @@ def gun_farki(zaman: str | None, simdi: str) -> float | None:
 
 def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool, ai_acik: bool,
                     ai_zorla_kapali: bool, son_yedek_gun: float | None, basarisiz_24s: int,
-                    bildirim_alimi_acik: bool, db_boyut_mb: float, uzak_yedek: str = "yok") -> list[dict]:
+                    bildirim_alimi_acik: bool, db_boyut_mb: float, uzak_yedek: str = "yok",
+                    kurucu_2fa: bool | None = None) -> list[dict]:
     """Her madde: {"durum": "ok"|"uyari"|"hata", "baslik": ..., "ayrinti": ...}. Gizli bilgi içermez."""
     L = []
 
@@ -46,6 +47,10 @@ def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool,
         ekle("hata", "Ayrı hesaplar", "Yönetici ve kurucu aynı kullanıcı adını kullanıyor.")
     else:
         ekle("ok", "Ayrı hesaplar", "Yönetici ve kurucu ayrı hesaplar.")
+    if kurucu_2fa is True:
+        ekle("ok", "Kurucu iki adımlı doğrulama", "Açık; parola sızsa bile telefondaki kod olmadan girilemez.")
+    elif kurucu_2fa is False:
+        ekle("uyari", "Kurucu iki adımlı doğrulama", "Kapalı. Aşağıdaki bölümden kurabilirsiniz (isteğe bağlı, önerilir).")
     if demo_modu:
         ekle("uyari", "Demo modu", "Secrets'ta demo_modu açık. Gerçek kullanımda kapatın (\"false\").")
     else:

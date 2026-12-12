@@ -51,7 +51,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.14.0"
+APP_SURUMU = "3.15.0"
 ss = st.session_state
 
 
@@ -709,12 +709,26 @@ def _rol_giris_sayfasi(rol: str) -> None:
     with st.form(f"{rol}_giris_formu"):
         kullanici = st.text_input("Kullanıcı adı")
         parola = st.text_input("Parola", type="password")
+        iki_adim = bool(hesap.get("totp_secret"))
+        kod = ""
+        if iki_adim:
+            kod = st.text_input("Doğrulama kodu (6 hane)", max_chars=7, key=f"{rol}_totp_kodu",
+                                help=_tr("Telefonundaki doğrulama uygulamasında (Google/Microsoft Authenticator) görünen 6 haneli kod."))
         form_etiketi = "Yönetici olarak giriş yap" if rol == "yonetici" else "Kurucu olarak giriş yap"
         giris = st.form_submit_button(_tr(form_etiketi), type="primary")
     if not giris:
         return
 
-    if guvenlik.kimlik_dogrula_rol(kullanici, parola, hesap):
+    giris_tamam = guvenlik.kimlik_dogrula_rol(kullanici, parola, hesap)
+    if giris_tamam and iki_adim:
+        adim = guvenlik.totp_dogrula(hesap["totp_secret"], kod)
+        son = db.ayar_getir(f"totp_son_{rol}", "0")
+        son = int(son) if str(son).isdigit() else 0
+        if adim is None or adim <= son:        # yanlış kod ya da aynı kodun yeniden kullanımı
+            giris_tamam = False
+        else:
+            db.ayar_yaz(f"totp_son_{rol}", str(adim))
+    if giris_tamam:
         db.giris_denemesi_kaydet(True)
         ss.update(
             yonetici_giris=True,
@@ -734,7 +748,7 @@ def _rol_giris_sayfasi(rol: str) -> None:
         if ss.hatali_giris >= OTURUM_HATALI_ESIK:
             ss.kilit_bitis = time.time() + OTURUM_KILIT_SN
             ss.hatali_giris = 0
-        st.error("Kullanıcı adı veya parola yanlış ya da bu giriş türü için yetkiniz yok.")
+        st.error("Kullanıcı adı, parola veya doğrulama kodu yanlış ya da bu giriş türü için yetkiniz yok." if iki_adim else "Kullanıcı adı veya parola yanlış ya da bu giriş türü için yetkiniz yok.")
 
 
 def sayfa_yonetici_girisi() -> None:
@@ -1799,10 +1813,66 @@ def sayfa_kurucu_paneli() -> None:
     altbilgi()
 
 
+def _iki_adimli_dogrulama_bolumu() -> None:
+    """Kurucu girişi için TOTP kurulumu. Anahtar yalnızca bu oturumda gösterilir; günlüğe ve veritabanına yazılmaz."""
+    st.subheader("İki adımlı doğrulama (Kurucu)")
+    hesap = ROL_HESAPLARI.get("kurucu", {})
+    kayitli = hesap.get("totp_secret", "")
+    if kayitli:
+        st.success(_tr("Açık. Kurucu girişinde parolaya ek olarak telefondaki 6 haneli kod istenir."))
+        st.caption(_tr("Telefon değişirse veya kaybolursa: Streamlit Secrets'taki totp_secret satırını silip uygulamayı yeniden başlatın, sonra kurulumu yeniden yapın."))
+        with st.form("totp_deneme_formu"):
+            deneme = st.text_input("Kodu dene (giriş yapmaz)", max_chars=7, key="totp_deneme_alani")
+            git = st.form_submit_button(_tr("Kodu kontrol et"))
+        if git:
+            if guvenlik.totp_dogrula(kayitli, deneme) is not None:
+                st.success(_tr("Kod doğru. Telefonun doğru çalışıyor."))
+            else:
+                st.error(_tr("Kod yanlış veya süresi dolmuş. Telefonun saatinin otomatik olduğundan emin olun."))
+        return
+    st.caption(_tr("İsteğe bağlı ama önerilir: parola sızsa bile telefondaki kod olmadan Kurucu girişi yapılamaz. Kurulum 2 dakika sürer."))
+    anahtar = ss.get("_totp_kurulum")
+    if not anahtar:
+        if st.button(_tr("Kurulumu başlat"), key="totp_baslat"):
+            ss["_totp_kurulum"] = guvenlik.totp_anahtar_uret()
+            ss["_totp_dogrulandi"] = False
+            st.rerun()
+        return
+    st.markdown(_tr("**1.** Telefona Google Authenticator veya Microsoft Authenticator uygulamasını kur. **2.** Uygulamada “+” → “QR kodu tara” ile aşağıdaki kodu okut."))
+    try:
+        import io
+        import qrcode
+        tamponu = io.BytesIO()
+        qrcode.make(guvenlik.totp_uri(anahtar, hesap.get("username", "kurucu"))).save(tamponu, format="PNG")
+        st.image(tamponu.getvalue(), width=220)
+    except Exception:
+        st.info(_tr("QR kodu üretilemedi. Uygulamada “Kurulum anahtarı gir” seçip aşağıdaki anahtarı elle yazın."))
+    st.caption(_tr("QR okutamazsan anahtarı elle gir:"))
+    st.code(anahtar, language=None)
+    st.markdown(_tr("**3.** Uygulamanın gösterdiği 6 haneli kodu yazıp doğrula:"))
+    with st.form("totp_kurulum_formu"):
+        kod = st.text_input("Doğrulama kodu (6 hane)", max_chars=7, key="totp_kurulum_kodu")
+        tamam = st.form_submit_button(_tr("Doğrula"), type="primary")
+    if tamam:
+        if guvenlik.totp_dogrula(anahtar, kod) is not None:
+            ss["_totp_dogrulandi"] = True
+            db.denetim_ekle(ss.get("yonetici_adi", "kurucu"), "İki adımlı doğrulama kurulumu doğrulandı (Secrets'a eklenmeyi bekliyor)")
+        else:
+            st.error(_tr("Kod yanlış veya süresi dolmuş. Telefonun saatini kontrol edip yeni kodu deneyin."))
+    if ss.get("_totp_dogrulandi"):
+        st.success(_tr("Doğrulandı. Şimdi bu satırı Streamlit Secrets'ta [hesaplar.kurucu] bölümüne ekleyip uygulamayı yeniden başlat:"))
+        st.code(f'totp_secret = "{anahtar}"', language="toml")
+        st.warning(_tr("Bu anahtarı sohbete veya GitHub'a yazma; yalnızca Secrets'a koy. Anahtarı kâğıda da yazıp sakla."))
+        if st.button(_tr("Kurulumu kapat (anahtarı ekrandan sil)"), key="totp_kapat"):
+            ss.pop("_totp_kurulum", None)
+            ss.pop("_totp_dogrulandi", None)
+            st.rerun()
+
+
 def sayfa_guvenlik_merkezi() -> None:
     yonetici_gerekli("Güvenlik merkezi")
     st.title("Güvenlik merkezi")
-    st.caption("Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Bu sayfa parola veya anahtar göstermez.")
+    st.caption("Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Mevcut parolaları göstermez; yalnızca iki adımlı doğrulama kurulumu sırasında yeni anahtar görünür.")
     ai = llm_analiz.durum_ozeti()
     hesap_u = {r: str(h.get("username", "")).casefold() for r, h in ROL_HESAPLARI.items()}
     liste = kurucu_araclari.kontrol_listesi(
@@ -1813,7 +1883,8 @@ def sayfa_guvenlik_merkezi() -> None:
         basarisiz_24s=db.giris_ozeti(24)["basarisiz"],
         bildirim_alimi_acik=db.ayar_getir("bildirim_alimi", "acik") != "kapali",
         db_boyut_mb=db.veritabani_boyutu() / 1048576,
-        uzak_yedek=("yok" if not uzak_yedek.etkin_mi() else "hata" if uzak_yedek.durum_ozeti()["son_hata"] else "ok"))
+        uzak_yedek=("yok" if not uzak_yedek.etkin_mi() else "hata" if uzak_yedek.durum_ozeti()["son_hata"] else "ok"),
+        kurucu_2fa=bool(ROL_HESAPLARI.get("kurucu", {}).get("totp_secret")))
     etiket = {"ok": "Tamam", "uyari": "Uyarı", "hata": "Sorun"}
     st.subheader("Güvenlik kontrol listesi")
     st.dataframe([{"Durum": etiket[x["durum"]], "Kontrol": x["baslik"], "Açıklama": x["ayrinti"]} for x in liste],
@@ -1828,6 +1899,7 @@ def sayfa_guvenlik_merkezi() -> None:
         st.dataframe([{"Zaman": format_timestamp(r["zaman"], ss.get("dil")),
                        "Sonuç": "Başarılı" if r["basarili"] else "Başarısız"} for r in deneme],
                      hide_index=True, width="stretch")
+    _iki_adimli_dogrulama_bolumu()
     st.subheader("Güvenli parola özeti aracı")
     st.caption("Yeni bir parola belirlemek için: parolayı yazın, üretilen özeti Streamlit Secrets içindeki ilgili hesabın password_hash alanına yapıştırıp uygulamayı yeniden başlatın. Parola kaydedilmez; yalnızca özeti ekranda görünür.")
     with st.form("parola_ozeti_formu"):

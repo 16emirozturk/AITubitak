@@ -3089,3 +3089,28 @@ _V314_EN = {
 }
 for _k, _v in _V314_EN.items():
     CATALOG.setdefault(_k, _v)
+
+
+_V315_EN = {
+    "Güvenlik kontrol listesi, giriş denemeleri ve güvenli parola özeti aracı. Mevcut parolaları göstermez; yalnızca iki adımlı doğrulama kurulumu sırasında yeni anahtar görünür.": "Security checklist, login attempts and the secure password-hash tool. It never shows existing passwords; a new key appears only during two-step verification setup.",
+    "İki adımlı doğrulama (Kurucu)": "Two-step verification (Founder)",
+    "Doğrulama kodu (6 hane)": "Verification code (6 digits)",
+    "Kodu dene (giriş yapmaz)": "Try a code (does not sign in)",
+    "Kodu kontrol et": "Check code", "Doğrula": "Verify", "Kurulumu başlat": "Start setup",
+    "Telefondaki doğrulama uygulamasında (Google/Microsoft Authenticator) görünen 6 haneli kod.": "The 6-digit code shown in the authenticator app (Google/Microsoft Authenticator) on your phone.",
+    "Kullanıcı adı, parola veya doğrulama kodu yanlış ya da bu giriş türü için yetkiniz yok.": "The username, password or verification code is wrong, or you are not authorised for this login type.",
+    "Açık. Kurucu girişinde parolaya ek olarak telefondaki 6 haneli kod istenir.": "On. Founder login also asks for the 6-digit code on the phone, in addition to the password.",
+    "Kod doğru. Telefonun doğru çalışıyor.": "Code is correct. The phone works.",
+    "Kod yanlış veya süresi dolmuş. Telefonun saatinin otomatik olduğundan emin olun.": "The code is wrong or expired. Make sure the phone's clock is set automatically.",
+    "Kod yanlış veya süresi dolmuş. Telefonun saatini kontrol edip yeni kodu deneyin.": "The code is wrong or expired. Check the phone's clock and try the new code.",
+    "QR okutamazsan anahtarı elle gir:": "If you cannot scan the QR, enter the key by hand:",
+    "Kurulumu kapat (anahtarı ekrandan sil)": "Close setup (remove the key from the screen)",
+    "Doğrulandı. Şimdi bu satırı Streamlit Secrets'ta [hesaplar.kurucu] bölümüne ekleyip uygulamayı yeniden başlat:": "Verified. Now add this line to the [hesaplar.kurucu] section of Streamlit Secrets and restart the app:",
+    "Bu anahtarı sohbete veya GitHub'a yazma; yalnızca Secrets'a koy. Anahtarı kâğıda da yazıp sakla.": "Do not post this key in chat or on GitHub; put it only in Secrets. Also write it on paper and keep it.",
+    "İsteğe bağlı ama önerilir: parola sızsa bile telefondaki kod olmadan Kurucu girişi yapılamaz. Kurulum 2 dakika sürer.": "Optional but recommended: even if the password leaks, Founder login is impossible without the code on the phone. Setup takes 2 minutes.",
+    "Telefon değişirse veya kaybolursa: Streamlit Secrets'taki totp_secret satırını silip uygulamayı yeniden başlatın, sonra kurulumu yeniden yapın.": "If the phone is changed or lost: delete the totp_secret line in Streamlit Secrets, restart the app, then set up again.",
+    "QR kodu üretilemedi. Uygulamada “Kurulum anahtarı gir” seçip aşağıdaki anahtarı elle yazın.": "The QR code could not be generated. In the app choose “Enter a setup key” and type the key below.",
+    "Kurucu iki adımlı doğrulama": "Founder two-step verification",
+}
+for _k, _v in _V315_EN.items():
+    CATALOG.setdefault(_k, _v)

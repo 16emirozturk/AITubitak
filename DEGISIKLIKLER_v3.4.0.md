@@ -105,3 +105,11 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 ## v3.14.0
 - Bakım ekranı yeniden tasarlandı: tam ekran gradyan arka plan, cam efektli kart, dönen kalkan simgesi, kayan ilerleme çubuğu, "Tahmini dönüş" (Kurucu panelinden isteğe bağlı), 112/183/MEBİM kartları, "Yeniden dene" ve "Yetkili girişi" düğmeleri (Kurucu bakım sırasında giriş yapabilir). Kenar çubuğu ve üst şerit yalnızca bu ekranda gizlenir. Hareket azaltma tercihi (prefers-reduced-motion) desteklenir.
 - Testler: 248 test (bakım modu testleri 2 yeni).
+
+## v3.15.0
+- **Kurucu girişi için isteğe bağlı iki adımlı doğrulama (TOTP, Google/Microsoft Authenticator).** Yalnızca standart kütüphane (RFC 6238). Streamlit Secrets'ta `[hesaplar.kurucu]` altına `totp_secret` eklenirse açılır; eklenmezse giriş eskisi gibi çalışır. Geçersiz `totp_secret` girişi kapatır (güvenli tarafta kalır) ve hata nedeni gösterilir.
+- Aynı kod ikinci kez kullanılamaz (yeniden oynatma koruması); yanlış kod, başarısız giriş denemesi olarak sayılır ve aynı genel hata mesajı gösterilir.
+- Kurucu > Güvenlik merkezi: QR'lı kurulum, elle anahtar girişi, kodla doğrulama, Secrets satırı; kurulu iken "kodu dene". Anahtar veritabanına/günlüğe yazılmaz, yalnızca oturumda gösterilir.
+- Güvenlik kontrol listesine "Kurucu iki adımlı doğrulama" maddesi. requirements.txt: qrcode.
+- Telefon kaybolursa: Secrets'taki `totp_secret` satırı silinip uygulama yeniden başlatılır.
+- Testler: 265 geçti (17 yeni: RFC 6238 vektörleri, giriş, yeniden kullanım, kurulum ekranı). Gerçek bir Authenticator uygulamasıyla ve canlı sitede DENENMEDİ; QR, standart otpauth adresine çözülüyor.

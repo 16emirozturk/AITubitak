@@ -4,10 +4,14 @@ Streamlit'e bağımlı değildir; bağımsız test edilebilir.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import re
 import secrets
+import struct
+import time
+import urllib.parse
 
 _PBKDF2_ONEK = "pbkdf2_sha256"
 _PBKDF2_ITERASYON = 600_000
@@ -264,6 +268,12 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
             return {}, "Yönetici ve kurucu kullanıcı adları birbirinden farklı olmalıdır."
         kullanici_adlari.add(anahtar)
         sonuc[rol] = {"role": rol, "username": kullanici, "password_hash": parola_hash}
+        totp = str(ayar.get("totp_secret", "") or "").strip()
+        if totp:
+            if not totp_anahtar_gecerli_mi(totp):
+                return {}, (f"[hesaplar.{rol}] totp_secret geçersiz. Neden: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. "
+                            "Kurulumu Kurucu paneli > Güvenlik merkezi'nden yeniden üretin veya satırı silin. ")
+            sonuc[rol]["totp_secret"] = re.sub(r"[\s-]", "", totp).upper()
 
     return sonuc, ""
 
@@ -279,6 +289,61 @@ def kimlik_dogrula_rol(kullanici: str, parola: str, hesap) -> bool:
     )
     parola_dogru = parola_dogru_mu(str(parola or ""), kayitli_parola)
     return kullanici_dogru and parola_dogru
+
+
+# ------------------------------------------------- iki adımlı doğrulama (TOTP)
+# RFC 6238 / RFC 4226; yalnızca standart kütüphane. Google/Microsoft Authenticator ile uyumludur.
+TOTP_ADIM_SN = 30
+TOTP_HANE = 6
+
+
+def totp_anahtar_uret() -> str:
+    """20 baytlık rastgele anahtar, Base32 (dolgusuz). Yalnızca Streamlit Secrets'a yazılmalıdır."""
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def totp_anahtar_gecerli_mi(anahtar: str) -> bool:
+    a = re.sub(r"[\s-]", "", str(anahtar or "")).upper()
+    if not re.fullmatch(r"[A-Z2-7]{16,64}", a):
+        return False
+    try:
+        base64.b32decode(a + "=" * (-len(a) % 8))
+    except Exception:
+        return False
+    return True
+
+
+def _totp_ham(anahtar: str, sayac: int) -> str:
+    a = re.sub(r"[\s-]", "", str(anahtar)).upper()
+    ham = base64.b32decode(a + "=" * (-len(a) % 8))
+    mac = hmac.new(ham, struct.pack(">Q", sayac), hashlib.sha1).digest()
+    ofs = mac[-1] & 0x0F
+    kod = (struct.unpack(">I", mac[ofs:ofs + 4])[0] & 0x7FFFFFFF) % (10 ** TOTP_HANE)
+    return str(kod).zfill(TOTP_HANE)
+
+
+def totp_kod(anahtar: str, simdi: float | None = None) -> str:
+    return _totp_ham(anahtar, int((time.time() if simdi is None else simdi) // TOTP_ADIM_SN))
+
+
+def totp_dogrula(anahtar: str, kod: str, simdi: float | None = None, pencere: int = 1) -> int | None:
+    """Kod doğruysa eşleşen 30 sn'lik adım numarasını, değilse None döndürür (±pencere adım saat sapması)."""
+    kod = re.sub(r"\s", "", str(kod or ""))
+    if not re.fullmatch(r"\d{6}", kod) or not totp_anahtar_gecerli_mi(anahtar):
+        return None
+    sayac = int((time.time() if simdi is None else simdi) // TOTP_ADIM_SN)
+    bulunan = None
+    for k in range(sayac - pencere, sayac + pencere + 1):   # tüm pencere taranır (zamanlama sabit)
+        if hmac.compare_digest(_totp_ham(anahtar, k), kod):
+            bulunan = k
+    return bulunan
+
+
+def totp_uri(anahtar: str, hesap_adi: str, yayinci: str = "GuvenliOkul") -> str:
+    etiket = urllib.parse.quote(f"{yayinci}:{hesap_adi}")
+    a = re.sub(r"[\s-]", "", str(anahtar)).upper()
+    return (f"otpauth://totp/{etiket}?secret={a}&issuer={urllib.parse.quote(yayinci)}"
+            f"&algorithm=SHA1&digits={TOTP_HANE}&period={TOTP_ADIM_SN}")
 
 
 # ------------------------------------------------------ kişisel veri maskeleme
