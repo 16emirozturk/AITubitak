@@ -53,7 +53,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.19.0"
+APP_SURUMU = "3.20.0"
 ss = st.session_state
 
 
@@ -731,9 +731,11 @@ def _rol_giris_sayfasi(rol: str) -> None:
         return
 
     hesap = ROL_HESAPLARI.get(rol)
-    if not hesap:
-        st.error(_tr("Kurucu hesabı yapılandırılmamış. Streamlit Secrets içindeki [hesaplar.kurucu] bölümünü kontrol edin.") if rol == "kurucu" else _tr("Yönetici hesabı yapılandırılmamış. Streamlit Secrets içindeki [hesaplar.yonetici] bölümünü kontrol edin."))
+    if not hesap and not (rol == "yonetici" and OGRETMEN_HESAPLARI):
+        st.error(_tr("Kurucu hesabı yapılandırılmamış. Streamlit Secrets içindeki [hesaplar.kurucu] bölümünü kontrol edin.") if rol == "kurucu"
+                 else _tr("Yönetici veya öğretmen hesabı yapılandırılmamış. Streamlit Secrets içinde [hesaplar.yonetici] veya [hesaplar.ogretmenler.ogretmen1] bölümü tanımlanmalıdır."))
         return
+    hesap = hesap or {}
 
     if hesap.get("totp_hatasi"):
         st.error(_tr("Bu hesabın iki adımlı doğrulama anahtarı geçersiz, bu yüzden giriş kapatıldı.") + " " + _tr(hesap["totp_hatasi"]))
@@ -2025,6 +2027,8 @@ def sayfa_ogretmen_hesaplari() -> None:
 
 
 def _hesap_2fa(rol: str):
+    if rol not in ROL_HESAPLARI:
+        return None          # ortak Yönetici hesabı tanımlı değil: kontrol listesinde satır çıkmaz
     h = ROL_HESAPLARI.get(rol, {})
     return "hata" if h.get("totp_hatasi") else bool(h.get("totp_secret"))
 
@@ -2032,7 +2036,8 @@ def _hesap_2fa(rol: str):
 def _iki_adimli_dogrulama_bolumu() -> None:
     """Kurucu ve Yönetici girişi için TOTP kurulumu. Anahtar yalnızca bu oturumda gösterilir; günlüğe/veritabanına yazılmaz."""
     st.subheader("İki adımlı doğrulama")
-    rol = "kurucu" if st.radio(_tr("Hesap"), ["Kurucu", "Yönetici"], horizontal=True, key="totp_rol") == "Kurucu" else "yonetici"
+    _roller = ["Kurucu", "Yönetici"] if "yonetici" in ROL_HESAPLARI else ["Kurucu"]
+    rol = "kurucu" if st.radio(_tr("Hesap"), _roller, horizontal=True, key="totp_rol") == "Kurucu" else "yonetici"
     son = "" if rol == "kurucu" else "_yonetici"          # Kurucu için eski anahtar adları korunur
     k_anahtar, k_dogrulandi = f"_totp_kurulum{son}", f"_totp_dogrulandi{son}"
     hesap = ROL_HESAPLARI.get(rol, {})

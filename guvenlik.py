@@ -251,6 +251,8 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
         if not hasattr(ayar, "get"):
             return {}, f"[hesaplar.{rol}] geçerli bir TOML alt tablosu olmalıdır."
 
+        if rol == "yonetici" and not str(ayar.get("username", "")).strip() and not str(ayar.get("password_hash", "")).strip():
+            continue   # v3.20: ortak Yönetici hesabı hiç tanımlanmamışsa (yalnızca öğretmen hesapları) sorun değildir
         kullanici = str(ayar.get("username", "")).strip()
         parola_hash = ozet_temizle(ayar.get("password_hash", ""))
         if not kullanici or not parola_hash:
@@ -278,6 +280,8 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
                 sonuc[rol]["totp_hatasi"] = ("totp_secret geçersiz: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. "
                                              "Secrets'taki satırı düzeltin veya silin.")
 
+    if "kurucu" not in sonuc:
+        return {}, "[hesaplar.kurucu] bölümünde username ve password_hash zorunludur. Kurucu hesabı tanımlanmalıdır."
     return sonuc, ""
 
 

@@ -143,3 +143,7 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Ana Yönetici hesabı (`[hesaplar.yonetici]`) acil giriş olarak kalır; askıya alma anahtarı eskisi gibidir.
 - Askıya alınmış hesap, doğru parolayı girse bile giremez (parola doğrulandıktan sonra bildirilir; hesap varlığı sızmaz). Açık oturum bir sonraki işlemde düşer.
 - Sınırlar: öğretmen hesaplarında 2FA yok (yalnızca ana Yönetici ve Kurucu'da); hesap eklemek/silmek Secrets'ı düzenleyip yeniden başlatmayı gerektirir (uygulama içi hesap yönetimi çok okullu sürüme bırakıldı).
+
+## v3.20.0
+- **Ortak Yönetici hesabı artık isteğe bağlı**: Secrets'ta `[hesaplar.yonetici]` bölümü hiç yoksa (veya tamamen boşsa) yalnızca öğretmen hesapları + Kurucu ile çalışır. Kurucu hesabı hâlâ zorunludur (acil durum girişi). Yarım tanımlı Yönetici bölümü (yalnızca username veya yalnızca password_hash) eskisi gibi hata verir.
+- Yönetici bölümü yokken: güvenlik kontrol listesinde "Yönetici iki adımlı doğrulama" satırı çıkmaz, iki adımlı kurulum ekranında yalnızca Kurucu seçilir, hiç Yönetici/öğretmen tanımlı değilse Yönetici girişi açıklayıcı hata verir.
