@@ -128,12 +128,12 @@ def _temizle(metin: str, c: dict | None) -> str:
     return metin[:200]
 
 
-def yukle(c: dict | None = None, zorla: bool = False) -> str:
+def yukle(c: dict | None = None) -> str:
     """Şifreli yedeği depoya yazar. Başarıda kısa bir bilgi, hatada RuntimeError döner."""
     c = c or yapilandirma()
     if not c:
         raise RuntimeError("Uzak yedek yapılandırılmamış.")
-    if not zorla and db.veritabani_durumunu_kontrol_et()["bildirim"] == 0:
+    if db.veritabani_durumunu_kontrol_et()["bildirim"] == 0:
         return "Veritabanı boş olduğu için yedeğin üzerine yazılmadı (koruma)."
     sifreli = sifrele(db.veritabani_yedegi_uret(), c["anahtar"])
     url = _url(c)
@@ -194,13 +194,13 @@ def _calistir() -> None:
         _durum["son_hata"] = _temizle(f"{type(exc).__name__}: {exc}", c)
 
 
-def simdi_yedekle(zorla: bool = False) -> tuple[bool, str]:
+def simdi_yedekle() -> tuple[bool, str]:
     """Kurucu düğmesi: hemen (zamanlama beklemeden) yedekler."""
     c = yapilandirma()
     if not c:
         return False, "Uzak yedek yapılandırılmamış (Secrets içinde [yedek] bölümü yok)."
     try:
-        ozet = yukle(c, zorla=zorla)
+        ozet = yukle(c)
         _durum["son_basari"] = datetime.now(db.TZ).strftime("%Y-%m-%d %H:%M:%S")
         _durum["son_hata"] = ""
         return True, ozet

@@ -29,6 +29,7 @@ import hakaret_tespiti as ht
 import oncelik as onc
 import llm_analiz
 import kurucu_araclari
+import yonetici_izleme
 import sifreli_yedek
 import uzak_yedek
 import rapor_modern
@@ -52,7 +53,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.17.0"
+APP_SURUMU = "3.19.0"
 ss = st.session_state
 
 
@@ -64,6 +65,8 @@ def _secret(bolum: str, anahtar: str, varsayilan: str = "") -> str:
 
 
 ROL_HESAPLARI, ROL_HESAP_HATASI = guvenlik.rol_hesaplarini_yukle(st.secrets)
+OGRETMEN_HESAPLARI, OGRETMEN_HATALARI = guvenlik.ogretmen_hesaplarini_yukle(
+    st.secrets, {str(h.get("username", "")) for h in ROL_HESAPLARI.values()})
 try:   # isteğe bağlı: Secrets [guvenlik] muhur_anahtari → günlük mührü HMAC anahtarı
     db.muhur_anahtari_ayarla(st.secrets.get("guvenlik", {}).get("muhur_anahtari", ""))
 except Exception:
@@ -135,6 +138,24 @@ def _oturum_epoch() -> float:
         return 0.0
 
 
+def _ana_yonetici_adi() -> str:
+    return "" if ROL_HESAP_HATASI else str(ROL_HESAPLARI.get("yonetici", {}).get("username", ""))
+
+
+def _hesap_askida(ad: str) -> bool:
+    """Ana Yönetici hesabı eski anahtarı, öğretmen hesapları kendi anahtarını kullanır."""
+    ana = _ana_yonetici_adi()
+    return db.yonetici_askida() if ana and ad.casefold() == ana.casefold() else db.hesap_askida(ad)
+
+
+def _hesap_askisi_yaz(ad: str, askida: bool) -> None:
+    ana = _ana_yonetici_adi()
+    if ana and ad.casefold() == ana.casefold():
+        db.ayar_yaz("yonetici_askida", "1" if askida else "0")
+    else:
+        db.hesap_askisi_yaz(ad, askida)
+
+
 def oturum_denetle() -> None:
     if ss.yonetici_giris:
         rol = str(ss.get("yonetici_rol", ""))
@@ -142,10 +163,13 @@ def oturum_denetle() -> None:
         etkin = (
             bool(hesap)
             and str(hesap.get("username", "")).casefold() == ss.yonetici_adi.casefold()
-        )
+        ) or (rol == "yonetici" and ss.yonetici_adi.casefold() in OGRETMEN_HESAPLARI)
         if not etkin:
             oturumu_kapat("Yönetici hesabı devre dışı bırakıldı")
             flash("warning", "Hesap yapılandırması değiştiği için oturum kapatıldı.")
+        elif rol == "yonetici" and _hesap_askida(ss.yonetici_adi):
+            oturumu_kapat("Hesap Kurucu tarafından askıya alındı")
+            flash("warning", "Hesabınız Kurucu tarafından askıya alındı. Oturum kapatıldı.")
         elif _oturum_epoch() > float(ss.get("giris_zamani", 0.0)):
             oturumu_kapat("Kurucu tüm oturumları kapattı")
             flash("warning", "Güvenlik nedeniyle oturum kapatıldı. Yeniden giriş yapın.")
@@ -735,7 +759,14 @@ def _rol_giris_sayfasi(rol: str) -> None:
     if not giris:
         return
 
-    giris_tamam = guvenlik.kimlik_dogrula_rol(kullanici, parola, hesap)
+    hesap_giris = hesap
+    if rol == "yonetici":       # öğretmen hesapları da Yönetici girişinden, kendi kullanıcı adı ve parolasıyla girer
+        hesap_giris = OGRETMEN_HESAPLARI.get(str(kullanici or "").strip().casefold(), hesap)
+    giris_tamam = guvenlik.kimlik_dogrula_rol(kullanici, parola, hesap_giris)
+    if giris_tamam and rol == "yonetici" and _hesap_askida(hesap_giris["username"]):
+        st.error(_tr("Bu hesap Kurucu tarafından askıya alındı. Giriş yapılamaz; Kurucu ile görüşün."))
+        return
+    iki_adim = iki_adim and hesap_giris is hesap          # 2FA yalnızca ana hesap için tanımlıdır
     if giris_tamam and iki_adim:
         adim = guvenlik.totp_dogrula(hesap["totp_secret"], kod)
         son = db.ayar_getir(f"totp_son_{rol}", "0")
@@ -748,19 +779,19 @@ def _rol_giris_sayfasi(rol: str) -> None:
         db.giris_denemesi_kaydet(True)
         _oturum_id = secrets.token_hex(8)
         try:
-            db.oturum_ac(_oturum_id, rol, hesap["username"])
+            db.oturum_ac(_oturum_id, rol, hesap_giris["username"])
         except Exception:
             _oturum_id = ""
         ss.update(
             oturum_id=_oturum_id,
             yonetici_giris=True,
-            yonetici_adi=hesap["username"],
+            yonetici_adi=hesap_giris["username"],
             yonetici_rol=rol,
             son_etkinlik=time.time(),
             giris_zamani=time.time(),
             hatali_giris=0,
         )
-        db.denetim_ekle(hesap["username"], f"{guvenlik.ROL_ETIKETLERI[rol]} girişi")
+        db.denetim_ekle(hesap_giris["username"], f"{guvenlik.ROL_ETIKETLERI[rol]} girişi")
         flash("success", _tr("Yönetici girişi başarılı." if rol == "yonetici" else "Kurucu girişi başarılı."))
         st.rerun()
     else:
@@ -1702,6 +1733,10 @@ def sayfa_kurucu_paneli() -> None:
     st.caption("Sistem durumu ve acil durum anahtarları. Hiçbir anahtar veri silmez; hepsi geri alınabilir ve yönetim günlüğüne yazılır.")
     if ss.pop("_kurucu_not", None):
         st.success(ss.pop("_kurucu_metin", "İşlem tamamlandı."))
+    _kirmizi = sum(1 for _h in _tum_yonetim_hesaplari()
+                   for u in yonetici_izleme.tara(_h["ad"]) if u["seviye"] == "kirmizi")
+    if _kirmizi:
+        st.error(f"🔴 {_tr('Öğretmen/yönetici hesaplarında')} {_kirmizi} {_tr('kırmızı uyarı var. Öğretmen hesapları sayfasına bakın.')}")
     ozet = db.istatistik_ozeti()
     ai = llm_analiz.durum_ozeti()
     yedek_gun = kurucu_araclari.gun_farki(db.son_denetim_zamani("Veritabanı yedeği alındı"), db.simdi())
@@ -1871,36 +1906,122 @@ def sayfa_kurucu_paneli() -> None:
             _kurucu_islem("Tüm yönetici oturumları kapatıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Tüm yönetici oturumları kapatıldı."; st.rerun()
 
-    _sistem_sifirlama_karti()
     altbilgi()
 
 
-def _sistem_sifirlama_karti() -> None:
-    """Tek seferlik, Kurucu'ya özel, GERİ ALINAMAZ sıfırlama. Otomatik değildir; onay cümlesi ister."""
-    sayilar = db.sifirlanacak_sayilar()
-    toplam = sum(sayilar.values())
-    with st.expander(_tr("Tüm verileri sıfırla (tek seferlik, geri alınamaz)")):
-        st.error(_tr("Bu işlem bildirimleri, inceleme notlarını, ek bilgileri ve ilgili tüm kayıtları KALICI olarak siler. "
-                     "Yönetim günlüğü, ayarlar ve hesaplar korunur. Otomatik çalışmaz; yalnızca aşağıdaki onaydan sonra."))
-        st.write(f"{_tr('Silinecek kayıt sayısı:')} **{toplam}** "
-                 f"({_tr('bildirim')}: {sayilar.get('bildirimler', 0)})")
-        if not toplam:
-            st.info(_tr("Silinecek kayıt yok."))
-            return
-        st.caption(_tr("Önce yukarıdaki \"Yedek al ve indir\" ile bir yedek alın; gerekirse bu yedeği Yedekleme sayfasından geri yükleyebilirsiniz."))
-        o1 = st.checkbox(_tr("Yedek aldım veya kayıtlara ihtiyacım olmadığını biliyorum"), key="kp_sifirla_onay1")
-        o2 = st.text_input(_tr("Onaylamak için SIFIRLA yazın"), key="kp_sifirla_onay2", max_chars=10)
-        if st.button(_tr("Tüm verileri kalıcı olarak sil"), type="primary", key="kp_sifirla_dugme",
-                     disabled=not (o1 and o2.strip().upper() == "SIFIRLA")):
-            db.sistemi_sifirla(ss.yonetici_adi)
-            uzak_ozet = ""
-            if uzak_yedek.etkin_mi():
-                ok, mesaj = uzak_yedek.simdi_yedekle(zorla=True)
-                uzak_ozet = " " + (_tr("Uzak yedek de sıfırlanmış veritabanıyla güncellendi.") if ok else
-                                   _tr("Uzak yedek güncellenemedi:") + " " + mesaj)
-            ss["_kurucu_not"] = True
-            ss["_kurucu_metin"] = f"{_tr('Sistem sıfırlandı.')} {toplam} {_tr('kayıt silindi.')}{uzak_ozet}"
-            st.rerun()
+def _tum_yonetim_hesaplari() -> list[dict]:
+    """Ana Yönetici + Secrets'taki öğretmen hesapları (Kurucu hariç)."""
+    liste = []
+    ana = _ana_yonetici_adi()
+    if ana:
+        liste.append({"ad": ana, "tur": "Ana yönetici"})
+    liste.extend({"ad": h["username"], "tur": "Öğretmen"} for h in OGRETMEN_HESAPLARI.values())
+    return liste
+
+
+def sayfa_ogretmen_hesaplari() -> None:
+    """Kurucu: öğretmen/yönetici hesaplarının faaliyet denetimi, yapay zekâ taraması, askıya alma, parola özeti aracı."""
+    yonetici_gerekli("Öğretmen hesapları")
+    st.title("Öğretmen hesapları")
+    st.caption("Her öğretmen kendi kullanıcı adıyla girer; faaliyetleri ayrı izlenir, gerekirse yalnızca o hesap askıya alınır. "
+               "Kimse otomatik engellenmez: yapay zekâ ve kurallar yalnızca uyarı üretir, karar Kurucu'nundur.")
+    if ss.pop("_kurucu_not", None):
+        st.success(ss.pop("_kurucu_metin", "İşlem tamamlandı."))
+    for h in OGRETMEN_HATALARI:
+        st.warning(h)
+    hesaplar = _tum_yonetim_hesaplari()
+    if not hesaplar:
+        st.info(_tr("Tanımlı yönetici veya öğretmen hesabı yok."))
+        return
+    ai = ss.setdefault("izleme_ai", {})
+    satirlar, uyari_say = [], {}
+    for h in hesaplar:
+        uy = yonetici_izleme.tara(h["ad"]) + ai.get(h["ad"], [])
+        uyari_say[h["ad"]] = uy
+        oz = yonetici_izleme.hesap_ozeti(h["ad"])
+        satirlar.append({"Hesap": h["ad"], "Tür": _tr(h["tur"]),
+                         "Durum": _tr("Askıda") if _hesap_askida(h["ad"]) else _tr("Aktif"),
+                         "Son giriş": oz["son_giris"] or "-", "İşlem (24 saat)": oz["islem_24s"],
+                         "Uyarı": len(uy)})
+    kirmizi = sum(1 for uy in uyari_say.values() for u in uy if u["seviye"] == "kirmizi")
+    if kirmizi:
+        st.error(f"🔴 {kirmizi} {_tr('kırmızı uyarı var. Aşağıdan hesabı seçip ayrıntıya bakın.')}")
+    else:
+        st.success(_tr("Hiçbir hesapta kırmızı uyarı yok."))
+    st.dataframe(satirlar, hide_index=True, width="stretch")
+
+    c1, c2 = st.columns(2)
+    if c1.button(_tr("Tüm hesapların notlarını yapay zekâ ile tara"), key="oh_ai_hepsi"):
+        taranan, sorun = 0, ""
+        for h in hesaplar[:30]:
+            ok, uy, bilgi = yonetici_izleme.yapay_zeka_not_taramasi(h["ad"])
+            if not ok:
+                sorun = bilgi
+                break
+            ai[h["ad"]] = uy
+            taranan += 1
+        _kurucu_islem("Öğretmen notları yapay zekâ ile tarandı", f"{taranan} hesap" + (f" · {sorun}" if sorun else ""))
+        ss["_kurucu_not"] = True
+        ss["_kurucu_metin"] = f"{taranan} {_tr('hesap tarandı.')}" + (f" {sorun}" if sorun else "")
+        st.rerun()
+    c2.caption(_tr("Taramaya yalnızca öğretmenin yazdığı notlar (kişisel bilgi maskelenmiş) gönderilir; öğrenci bildirim metinleri gönderilmez."))
+
+    st.subheader("Hesap ayrıntısı")
+    secili = st.selectbox(_tr("Hesap"), [h["ad"] for h in hesaplar], key="oh_hesap")
+    askida = _hesap_askida(secili)
+    if askida:
+        st.error(_tr("Bu hesap ŞU AN ASKIDA: giriş yapamaz, açık oturumu düşer."))
+    uy = uyari_say[secili]
+    if uy:
+        for u in uy:
+            st.write(("🔴 " if u["seviye"] == "kirmizi" else "🟡 ") + f"**{_tr(u['baslik'])}**: {u['ayrinti']}")
+    else:
+        st.success(_tr("Bu hesapta şu an olağandışı bir faaliyet görünmüyor."))
+    if st.button(_tr("Bu hesabın notlarını yapay zekâ ile tara"), key="oh_ai_tek"):
+        ok, yeni, bilgi = yonetici_izleme.yapay_zeka_not_taramasi(secili)
+        if ok:
+            ai[secili] = yeni
+        _kurucu_islem("Öğretmen notları yapay zekâ ile tarandı", f"{secili} · {bilgi}"[:120])
+        ss["_kurucu_not"] = True; ss["_kurucu_metin"] = bilgi if ok else bilgi; st.rerun()
+    if not askida:
+        onay = st.checkbox(_tr("Bu hesabı askıya almak istediğimi anlıyorum"), key="oh_askiya_onay")
+        if st.button(_tr("Hesabı askıya al (kick)"), disabled=not onay, key="oh_askiya_al"):
+            _hesap_askisi_yaz(secili, True); _kurucu_islem("Hesap askıya alındı", secili)
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = f"{secili}: " + _tr("hesap askıya alındı."); st.rerun()
+    elif st.button(_tr("Askıyı kaldır"), type="primary", key="oh_askiyi_kaldir"):
+        _hesap_askisi_yaz(secili, False); _kurucu_islem("Hesap askısı kaldırıldı", secili)
+        ss["_kurucu_not"] = True; ss["_kurucu_metin"] = f"{secili}: " + _tr("askı kaldırıldı."); st.rerun()
+
+    st.divider()
+    st.subheader("Yeni öğretmen hesabı / parola özeti")
+    st.caption("Parolalar Streamlit Secrets'ta yalnızca özet (hash) olarak tutulur. Buradan bir parola üretin veya kendi parolanızı yazın; "
+               "çıkan 2 satırı Secrets'a ekleyip uygulamayı yeniden başlatın. Üretilen parola yalnızca bu ekranda bir kez görünür, "
+               "kaydedilmez; öğretmene güvenli şekilde iletin.")
+    with st.form("oh_parola_formu"):
+        p_ad = st.text_input(_tr("Kullanıcı adı"), value=f"ogretmen{len(OGRETMEN_HESAPLARI) + 1}", key="oh_p_ad", max_chars=64)
+        p_parola = st.text_input(_tr("Parola (boş bırakırsanız güçlü bir parola üretilir)"), type="password", key="oh_p_parola")
+        gonder = st.form_submit_button(_tr("Secrets satırlarını üret"))
+    if gonder:
+        ad = p_ad.strip().lower()
+        if not guvenlik._OGRETMEN_AD.match(ad):
+            st.error(_tr("Kullanıcı adı 3-64 karakter olmalı: küçük harf, rakam, nokta, tire veya alt çizgi."))
+        elif p_parola and len(p_parola) < 10:
+            st.error(_tr("Parola en az 10 karakter olmalıdır."))
+        else:
+            parola = p_parola or secrets.token_urlsafe(10)
+            with st.spinner(_tr("Özet hesaplanıyor…")):
+                ozet = guvenlik.parola_hashle(parola)
+            ss["_oh_cikti"] = {"ad": ad, "parola": "" if p_parola else parola,
+                               "toml": f'[hesaplar.ogretmenler.{ad}]\npassword_hash = "{ozet}"'}
+            _kurucu_islem("Öğretmen parola özeti üretildi", ad)
+    if ss.get("_oh_cikti"):
+        o = ss["_oh_cikti"]
+        if o["parola"]:
+            st.warning(f"{_tr('Üretilen parola (şimdi kopyalayın, bir daha gösterilmez):')} `{o['parola']}`")
+        st.code(o["toml"], language="toml")
+        if st.button(_tr("Ekranı temizle"), key="oh_temizle"):
+            ss.pop("_oh_cikti", None); st.rerun()
+    altbilgi()
 
 
 def _hesap_2fa(rol: str):
@@ -1988,7 +2109,7 @@ def sayfa_guvenlik_merkezi() -> None:
         uzak_yedek=("yok" if not uzak_yedek.etkin_mi() else "hata" if uzak_yedek.durum_ozeti()["son_hata"] else "ok"),
         kurucu_2fa=_hesap_2fa("kurucu"), yonetici_2fa=_hesap_2fa("yonetici"),
         gunluk=db.gunluk_butunlugu()["durum"])
-    etiket = {"ok": "Tamam", "uyari": "Uyarı", "hata": "Sorun"}
+    etiket = {"ok": "Tamam", "oneri": "Öneri", "uyari": "Uyarı", "hata": "Sorun"}
     st.subheader("Güvenlik kontrol listesi")
     st.dataframe([{"Durum": etiket[x["durum"]], "Kontrol": x["baslik"], "Açıklama": x["ayrinti"]} for x in liste],
                  hide_index=True, width="stretch")
@@ -2127,6 +2248,7 @@ SAYFALAR = {
     "Yönetici bildirim merkezi": sayfa_bildirim_merkezi,
     "Kurucu kontrol paneli": sayfa_kurucu_paneli,
     "Güvenlik merkezi": sayfa_guvenlik_merkezi,
+    "Öğretmen hesapları": sayfa_ogretmen_hesaplari,
     "Yönetim günlüğü": sayfa_yonetim_gunlugu,
     "PDF proje raporu": sayfa_pdf_rapor,
     "Yedekleme ve geri yükleme": sayfa_yedekleme,
@@ -2149,7 +2271,8 @@ NAV = (
     ("ORTAK RAPORLAMA", (("İstatistikler", "bar_chart"), ("Trend ve ortam", "monitoring"),
                          ("PDF proje raporu", "picture_as_pdf"))),
     ("KURUCU", (("Kurucu girişi", "key"), ("Kurucu kontrol paneli", "monitor_heart"),
-                 ("Güvenlik merkezi", "security"), ("Yönetim günlüğü", "history"),
+                 ("Güvenlik merkezi", "security"), ("Öğretmen hesapları", "group"),
+                 ("Yönetim günlüğü", "history"),
                  ("Yedekleme ve geri yükleme", "backup"))),
     ("KURUMSAL", (("Araştırma ve test", "science"), ("Güvenli kullanım", "verified_user"),
                   ("Gizlilik ve KVKK", "policy"),

@@ -33,7 +33,7 @@ def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool,
                     ai_zorla_kapali: bool, son_yedek_gun: float | None, basarisiz_24s: int,
                     bildirim_alimi_acik: bool, db_boyut_mb: float, uzak_yedek: str = "yok",
                     kurucu_2fa=None, yonetici_2fa=None, gunluk: str | None = None) -> list[dict]:
-    """Her madde: {"durum": "ok"|"uyari"|"hata", "baslik": ..., "ayrinti": ...}. Gizli bilgi içermez."""
+    """Her madde: {"durum": "ok"|"oneri"|"uyari"|"hata", "baslik": ..., "ayrinti": ...}. Gizli bilgi içermez."""
     L = []
 
     def ekle(durum, baslik, ayrinti):
@@ -53,7 +53,8 @@ def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool,
         elif _d is True:
             ekle("ok", f"{_ad} iki adımlı doğrulama", "Açık; parola sızsa bile telefondaki kod olmadan girilemez.")
         elif _d is False:
-            ekle("uyari", f"{_ad} iki adımlı doğrulama", "Kapalı. Aşağıdaki bölümden kurabilirsiniz (isteğe bağlı, önerilir).")
+            ekle("oneri" if _ad == "Yönetici" else "uyari", f"{_ad} iki adımlı doğrulama",
+                 "Kapalı. Aşağıdaki bölümden kurabilirsiniz (isteğe bağlı, önerilir).")
     if gunluk == "saglam":
         ekle("ok", "Günlük mührü", "Yönetim günlüğünün zincirli imzası tutarlı.")
     elif gunluk == "bozuk":

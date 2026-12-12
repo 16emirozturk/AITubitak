@@ -127,6 +127,19 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Şifreli GitHub yedeği (`[yedek]` Secrets bölümü) için `anahtar` artık hazır Fernet anahtarı yerine en az 16 karakterlik herhangi bir uzun yazı olabilir (PBKDF2 ile türetilir). Aynı yazı = aynı anahtar; yazı kaybolursa yedek açılamaz. Kurulum: özel GitHub deposu + tek depoya `Contents: Read and write` izni olan token + Secrets.
 - Gerçek GitHub ile DENENMEDİ (yalnızca sahte API ile test edildi).
 
-## v3.17.0
-- Kurucu kontrol paneli: **Tüm verileri sıfırla (tek seferlik, geri alınamaz)**. Yalnızca Kurucu; onay kutusu + "SIFIRLA" yazısı ister, otomatik çalışmaz. Bildirimleri ve bağlı kayıtları siler; yönetim günlüğü (mühür bozulmaz), ayarlar ve oturumlar korunur; sıfırlamanın kendisi günlüğe yazılır. Uzak yedek açıksa sıfırlanmış veritabanıyla zorla güncellenir (yeniden başlatmada eski kayıtlar geri gelmez).
-- `db.sonuclanmis_kayitlari_sil` (süreye göre otomatik silme) hâlâ devre dışı.
+## v3.17.1
+- v3.17.0'daki tek seferlik sıfırlama özelliği, iş bittiği için tamamen kaldırıldı (arayüz ve silme kodu). Veri silme politikası eskisi gibi: sistemde silme düğmesi yok.
+
+## v3.18.0
+- **Yönetici izleme** (Kurucu paneli): yönetici hesabının faaliyeti kurallarla izlenir (kısa sürede çok işlem, toplu durum/karantina değişikliği, çok giriş, tekrarlı yedek/rapor, gece girişi, art arda başarısız giriş, notlarda uygunsuz dil). Kırmızı uyarı panelin üstünde görünür. Hiçbir kural kimseyi kendi başına engellemez.
+- **Yapay zekâ not taraması** (düğmeyle): yöneticinin YAZDIĞI notlar (hassas veri maskelenmiş) tek çağrıda Groq/Gemini'ye tonu için gönderilir; öğrenci bildirim metinleri gönderilmez. Sonuç yalnızca bilgi/uyarıdır.
+- **Yöneticiyi askıya al (kick)**: onay kutusuyla; Yönetici girişi kapanır, açık oturumlar bir sonraki işlemde düşer; Kurucu "Askıyı kaldır" ile geri açar. İşlemler yönetim günlüğüne yazılır. (Hesap Secrets'ta kalır; kalıcı silmek için Secrets'tan kaldırın.)
+- Güvenlik kontrol listesinde "Yönetici iki adımlı doğrulama: Kapalı" artık **Öneri** (uyarı rengi değil).
+- Sınırlar: tek Yönetici hesabı vardır (kişi başına ayrı hesap yok); uyarılar yalnızca panelde görünür (e-posta/telefon bildirimi yok); yapay zekâ taraması canlı Groq ile denenmedi, sahte yanıtla test edildi.
+
+## v3.19.0
+- **Öğretmen hesapları** (Secrets): `[hesaplar.ogretmenler.ogretmen1]` + `password_hash` biçiminde en çok 100 hesap. Öğretmenler Yönetici girişinden KENDİ kullanıcı adı ve parolasıyla girer (Yönetici yetkisi); yönetim günlüğünde/işlemlerde kendi adları görünür. Geçersiz bir hesap diğerlerini etkilemez (atlanır, Kurucu sayfasında uyarı çıkar). Öğretmen Kurucu sayfalarına giremez.
+- Kurucu menüsünde **Öğretmen hesapları** sayfası: hesap tablosu (durum, son giriş, 24 saatlik işlem, uyarı sayısı), hesap bazlı faaliyet uyarıları (kurallar), yapay zekâ ile tek hesap/tüm hesap not taraması, **hesap bazlı askıya alma** ve parola özeti/Secrets satırı üretme aracı (üretilen parola kaydedilmez).
+- Ana Yönetici hesabı (`[hesaplar.yonetici]`) acil giriş olarak kalır; askıya alma anahtarı eskisi gibidir.
+- Askıya alınmış hesap, doğru parolayı girse bile giremez (parola doğrulandıktan sonra bildirilir; hesap varlığı sızmaz). Açık oturum bir sonraki işlemde düşer.
+- Sınırlar: öğretmen hesaplarında 2FA yok (yalnızca ana Yönetici ve Kurucu'da); hesap eklemek/silmek Secrets'ı düzenleyip yeniden başlatmayı gerektirir (uygulama içi hesap yönetimi çok okullu sürüme bırakıldı).

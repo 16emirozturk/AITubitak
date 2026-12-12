@@ -270,7 +270,7 @@ def test_kontrol_listesi_yeni_maddeler():
              son_yedek_gun=1, basarisiz_24s=0, bildirim_alimi_acik=True, db_boyut_mb=0.1)
     liste = ka.kontrol_listesi(**o, kurucu_2fa="hata", yonetici_2fa=False, gunluk="bozuk")
     d = {x["baslik"]: x["durum"] for x in liste}
-    assert d["Kurucu iki adımlı doğrulama"] == "hata" and d["Yönetici iki adımlı doğrulama"] == "uyari" and d["Günlük mührü"] == "hata"
+    assert d["Kurucu iki adımlı doğrulama"] == "hata" and d["Yönetici iki adımlı doğrulama"] == "oneri" and d["Günlük mührü"] == "hata"
     assert not any("mührü" in x["baslik"] for x in ka.kontrol_listesi(**o))
 
 

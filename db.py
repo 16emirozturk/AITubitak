@@ -774,6 +774,20 @@ def oturum_kapat(oturum_id: str, kapatan: str = "") -> None:
                      (kapatan, oturum_id))
 
 
+def yonetici_askida() -> bool:
+    """Kurucu Yönetici hesabını askıya aldıysa True (giriş kapanır, açık oturumlar düşer; geri alınabilir)."""
+    return ayar_getir("yonetici_askida", "0") == "1"
+
+
+def hesap_askida(kullanici: str) -> bool:
+    """Öğretmen hesabı Kurucu tarafından askıya alınmış mı."""
+    return ayar_getir("askida:" + (kullanici or "").casefold(), "0") == "1"
+
+
+def hesap_askisi_yaz(kullanici: str, askida: bool) -> None:
+    ayar_yaz("askida:" + (kullanici or "").casefold(), "1" if askida else "0")
+
+
 def oturum_hepsini_kapat(kapatan: str = "", haric: str = "") -> int:
     with baglanti() as conn:
         return conn.execute("UPDATE oturum_kaydi SET kapatildi = 1, kapatan = ? WHERE kapatildi = 0 AND id != ?",
@@ -812,39 +826,6 @@ def csv_aktar(kayitlar: list[dict], kimlik_dahil: bool = False) -> bytes:
     for k in kayitlar:
         yazici.writerow([guvenlik.csv_hucre_temizle(k.get(a, "")) for a in alanlar])
     return cikti.getvalue().encode("utf-8-sig")
-
-
-# Sıra önemli: önce bildirimlere bağlı (FOREIGN KEY) tablolar, bildirimler en sonda silinir.
-SIFIRLANAN_TABLOLAR = ("inceleme_notlari", "islem_gecmisi", "ek_bilgiler", "ek_kilit", "anonim_cihaz",
-                       "onleyici_calisma_gecmisi", "onleyici_calismalar", "giris_denemeleri", "bildirimler")
-
-
-def sifirlanacak_sayilar() -> dict:
-    """Tek seferlik sıfırlamadan önce kullanıcıya gösterilecek kayıt sayıları (silmez)."""
-    with baglanti() as conn:
-        var = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        return {t: int(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])  # tablo adları sabit listeden
-                for t in SIFIRLANAN_TABLOLAR if t in var}
-
-
-def sistemi_sifirla(aktor: str) -> dict:
-    """Kurucunun AÇIKÇA istediği TEK SEFERLİK sıfırlama: bildirim ve ilgili tüm kayıtları siler.
-
-    Otomatik çalışmaz; yalnızca arayüzdeki onaylı Kurucu işleminden çağrılır. Yönetim günlüğü (denetim_kaydi),
-    ayarlar (sistem_ayar) ve oturum kayıtları KORUNUR; böylece günlük mührü bozulmaz ve sıfırlamanın kendisi
-    günlükte görünür. Dönüş: silinen kayıt sayıları.
-    """
-    sayilar = sifirlanacak_sayilar()
-    with baglanti() as conn:
-        for t in sayilar:
-            conn.execute(f"DELETE FROM {t}")  # tablo adları sabit SIFIRLANAN_TABLOLAR listesinden
-        try:
-            conn.execute("DELETE FROM sqlite_sequence WHERE name IN (%s)" % ",".join("?" * len(sayilar)), tuple(sayilar))
-        except sqlite3.OperationalError:
-            pass  # sqlite_sequence yoksa (AUTOINCREMENT kullanılmamış) yapılacak bir şey yok
-    denetim_ekle(aktor, "Kurucu: Sistem sıfırlandı (tek seferlik)",
-                 ", ".join(f"{k}={v}" for k, v in sayilar.items() if v)[:300] or "kayıt yoktu")
-    return sayilar
 
 
 def sonuclanmis_kayitlari_sil(gun: int, aktor: str) -> int:

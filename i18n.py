@@ -3121,18 +3121,56 @@ for _k, _v in _V316_EN.items():
     CATALOG.setdefault(_k, _v)
 
 
-_V317_EN = {
-    "Tüm verileri sıfırla (tek seferlik, geri alınamaz)": "Reset all data (one-time, irreversible)",
-    "Bu işlem bildirimleri, inceleme notlarını, ek bilgileri ve ilgili tüm kayıtları KALICI olarak siler. Yönetim günlüğü, ayarlar ve hesaplar korunur. Otomatik çalışmaz; yalnızca aşağıdaki onaydan sonra.": "This PERMANENTLY deletes reports, review notes, extra information and all related records. The admin log, settings and accounts are kept. It never runs automatically, only after the confirmation below.",
-    "Silinecek kayıt sayısı:": "Records to be deleted:", "bildirim": "reports", "Silinecek kayıt yok.": "There are no records to delete.",
-    "Önce yukarıdaki \"Yedek al ve indir\" ile bir yedek alın; gerekirse bu yedeği Yedekleme sayfasından geri yükleyebilirsiniz.": "First take a backup with \"Create backup and download\" above; you can restore it from the Backup page if needed.",
-    "Yedek aldım veya kayıtlara ihtiyacım olmadığını biliyorum": "I have a backup or I know I do not need these records",
-    "Onaylamak için SIFIRLA yazın": "Type SIFIRLA to confirm", "Tüm verileri kalıcı olarak sil": "Permanently delete all data",
-    "Uzak yedek de sıfırlanmış veritabanıyla güncellendi.": "The remote backup was also updated with the reset database.",
-    "Uzak yedek güncellenemedi:": "The remote backup could not be updated:",
-    "Sistem sıfırlandı.": "System reset.", "kayıt silindi.": "records deleted.",
+_V319_EN = {
+    "Öğretmen hesapları": "Teacher accounts", "Ana yönetici": "Main admin", "Öğretmen": "Teacher", "Askıda": "Suspended", "Aktif": "Active",
+    "Her öğretmen kendi kullanıcı adıyla girer; faaliyetleri ayrı izlenir, gerekirse yalnızca o hesap askıya alınır. Kimse otomatik engellenmez: yapay zekâ ve kurallar yalnızca uyarı üretir, karar Kurucu'nundur.": "Each teacher logs in with their own username; activity is monitored separately and only that account is suspended if needed. Nobody is blocked automatically: AI and rules only raise warnings, the Founder decides.",
+    "Tanımlı yönetici veya öğretmen hesabı yok.": "No admin or teacher account is configured.",
+    "kırmızı uyarı var. Aşağıdan hesabı seçip ayrıntıya bakın.": "red warnings. Select an account below to see details.",
+    "Hiçbir hesapta kırmızı uyarı yok.": "No account has a red warning.",
+    "Tüm hesapların notlarını yapay zekâ ile tara": "Scan all accounts' notes with AI", "hesap tarandı.": "accounts scanned.",
+    "Taramaya yalnızca öğretmenin yazdığı notlar (kişisel bilgi maskelenmiş) gönderilir; öğrenci bildirim metinleri gönderilmez.": "Only notes the teacher wrote (personal data masked) are sent to the scan; student report texts are not sent.",
+    "Hesap ayrıntısı": "Account details", "Hesap": "Account",
+    "Bu hesap ŞU AN ASKIDA: giriş yapamaz, açık oturumu düşer.": "This account is SUSPENDED right now: it cannot log in and its open session is dropped.",
+    "Bu hesapta şu an olağandışı bir faaliyet görünmüyor.": "No unusual activity is visible on this account right now.",
+    "Bu hesabın notlarını yapay zekâ ile tara": "Scan this account's notes with AI",
+    "Bu hesabı askıya almak istediğimi anlıyorum": "I understand I am suspending this account", "Hesabı askıya al (kick)": "Suspend the account (kick)",
+    "hesap askıya alındı.": "account suspended.", "askı kaldırıldı.": "suspension lifted.",
+    "Yeni öğretmen hesabı / parola özeti": "New teacher account / password digest",
+    "Parolalar Streamlit Secrets'ta yalnızca özet (hash) olarak tutulur. Buradan bir parola üretin veya kendi parolanızı yazın; çıkan 2 satırı Secrets'a ekleyip uygulamayı yeniden başlatın. Üretilen parola yalnızca bu ekranda bir kez görünür, kaydedilmez; öğretmene güvenli şekilde iletin.": "Passwords are kept in Streamlit Secrets only as a digest (hash). Generate a password here or type your own; add the 2 resulting lines to Secrets and restart the app. A generated password is shown once on this screen and is not stored; pass it to the teacher securely.",
+    "Kullanıcı adı": "Username", "Parola (boş bırakırsanız güçlü bir parola üretilir)": "Password (a strong one is generated if left empty)",
+    "Secrets satırlarını üret": "Generate Secrets lines",
+    "Kullanıcı adı 3-64 karakter olmalı: küçük harf, rakam, nokta, tire veya alt çizgi.": "Username must be 3-64 characters: lowercase letters, digits, dot, dash or underscore.",
+    "Özet hesaplanıyor…": "Computing digest…",
+    "Üretilen parola (şimdi kopyalayın, bir daha gösterilmez):": "Generated password (copy it now, it is not shown again):",
+    "Ekranı temizle": "Clear screen", "Öğretmen/yönetici hesaplarında": "In teacher/admin accounts",
+    "kırmızı uyarı var. Öğretmen hesapları sayfasına bakın.": "red warnings. See the Teacher accounts page.",
 }
-for _k, _v in _V317_EN.items():
+for _k, _v in _V319_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
+_V318_EN = {
+    "Yönetici izleme": "Admin monitoring",
+    "Yönetici hesabı tanımlı değil.": "No admin account is configured.",
+    "Yönetici hesabı ŞU AN ASKIDA: giriş yapamaz, açık oturumları düşer.": "The admin account is SUSPENDED right now: it cannot log in and open sessions are dropped.",
+    "uyarı var. Kurucu olarak değerlendirin; kimseyi otomatik engellemiyoruz.": "warnings. Please review as Founder; nobody is blocked automatically.",
+    "Yönetici hesabında şu an olağandışı bir faaliyet görünmüyor.": "No unusual activity is visible on the admin account right now.",
+    "Kurallar son dakikalardaki işlem sayısına, giriş saatlerine ve yöneticinin yazdığı notların diline bakar. Öğrenci bildirim metinleri bu taramaya gönderilmez.": "The rules look at the number of recent actions, login times and the language of notes the admin wrote. Student report texts are not sent to this scan.",
+    "Yapay zekâ ile yönetici notlarını tara": "Scan admin notes with AI",
+    "Yönetici hesabını askıya almak istediğimi anlıyorum": "I understand I am suspending the admin account",
+    "Yöneticiyi askıya al (kick)": "Suspend the admin (kick)", "Askıyı kaldır": "Lift the suspension",
+    "Bu hesap Kurucu tarafından askıya alındı. Giriş yapılamaz; Kurucu ile görüşün.": "This account was suspended by the Founder. Login is not possible; please talk to the Founder.",
+    "Hesabınız Kurucu tarafından askıya alındı. Oturum kapatıldı.": "Your account was suspended by the Founder. You were logged out.",
+    "kırmızı uyarı. Aşağıdaki Yönetici izleme kartına bakın.": "red warnings. See the Admin monitoring card below.",
+    "Yapay zekâ kapalı veya anahtar tanımlı değil.": "AI is off or no key is configured.",
+    "Son 24 saatte yöneticinin yazdığı not yok.": "The admin wrote no notes in the last 24 hours.",
+    "Olağandışı yoğun işlem": "Unusually heavy activity", "Toplu durum değişikliği": "Bulk status change",
+    "Çok sayıda giriş": "Many logins", "Tekrarlı yedek/rapor alma": "Repeated backup/report downloads",
+    "Gece saatinde giriş": "Login at night", "Art arda başarısız giriş": "Repeated failed logins",
+    "Uygunsuz dilli inceleme notu": "Review note with inappropriate language", "Yapay zekâ: uygunsuz ton": "AI: inappropriate tone",
+    "Öneri": "Suggestion",
+}
+for _k, _v in _V318_EN.items():
     CATALOG.setdefault(_k, _v)
 
 

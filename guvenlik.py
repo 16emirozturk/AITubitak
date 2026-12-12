@@ -216,6 +216,7 @@ SAYFA_YETKILERI = {
     "Yönetim günlüğü": frozenset({"kurucu"}),
     "Kurucu kontrol paneli": frozenset({"kurucu"}),
     "Güvenlik merkezi": frozenset({"kurucu"}),
+    "Öğretmen hesapları": frozenset({"kurucu"}),
     "Yedekleme ve geri yükleme": frozenset({"kurucu"}),
 }
 KORUMALI_SAYFALAR = frozenset(SAYFA_YETKILERI)
@@ -278,6 +279,48 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
                                              "Secrets'taki satırı düzeltin veya silin.")
 
     return sonuc, ""
+
+
+_OGRETMEN_AD = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+MAKS_OGRETMEN = 100
+
+
+def ogretmen_hesaplarini_yukle(secret_ayarlari, yasakli: set[str] | None = None) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """[hesaplar.ogretmenler.<ad>] bölümlerini yükler (her biri password_hash zorunlu; username verilmezse <ad>).
+
+    Geçersiz bir hesap diğerlerini ETKİLEMEZ: atlanır ve hata listesine yazılır. Dönüş: ({küçük harfli ad: hesap}, [hata]).
+    Öğretmenler Yönetici yetkisiyle girer (rol 'yonetici') ama kendi kullanıcı adlarıyla izlenir ve ayrı askıya alınabilir.
+    """
+    yasakli = {y.casefold() for y in (yasakli or set())}
+    try:
+        tablo = secret_ayarlari.get("hesaplar", {}).get("ogretmenler", {})
+    except Exception:
+        tablo = {}
+    if not hasattr(tablo, "items"):
+        return {}, ["[hesaplar.ogretmenler] geçerli bir TOML tablosu olmalıdır."]
+    sonuc: dict[str, dict[str, str]] = {}
+    hatalar: list[str] = []
+    for anahtar, ayar in list(tablo.items())[:MAKS_OGRETMEN + 20]:
+        if not hasattr(ayar, "get"):
+            hatalar.append(f"[hesaplar.ogretmenler.{anahtar}] geçerli bir alt tablo olmalıdır.")
+            continue
+        ad = str(ayar.get("username", "") or anahtar).strip()
+        k = ad.casefold()
+        if not _OGRETMEN_AD.match(k):
+            hatalar.append(f"{anahtar}: kullanıcı adı 3-64 karakter olmalı (harf, rakam, nokta, tire, alt çizgi).")
+        elif k in yasakli:
+            hatalar.append(f"{ad}: bu kullanıcı adı Yönetici veya Kurucu hesabıyla aynı.")
+        elif k in sonuc:
+            hatalar.append(f"{ad}: kullanıcı adı tekrar ediyor.")
+        elif len(sonuc) >= MAKS_OGRETMEN:
+            hatalar.append(f"{ad}: en çok {MAKS_OGRETMEN} öğretmen hesabı desteklenir.")
+        else:
+            ozet = ozet_temizle(ayar.get("password_hash", ""))
+            if not ozet or not _pbkdf2_kaydi_gecerli_mi(ozet):
+                hatalar.append(f"{ad}: password_hash geçersiz veya henüz ayarlanmamış (hesap kapalı).")
+            else:
+                sonuc[k] = {"role": "yonetici", "username": ad, "password_hash": ozet, "tur": "ogretmen"}
+    return sonuc, hatalar
 
 
 def kimlik_dogrula_rol(kullanici: str, parola: str, hesap) -> bool:
