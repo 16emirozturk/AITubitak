@@ -2,11 +2,15 @@ name: Uygulamayı açık tut
 
 on:
   schedule:
-    - cron: "17 */6 * * *"   # her 6 saatte bir (Streamlit 12 saat ziyaretsizlikte uyutur)
+    - cron: "7,37 * * * *"   # her 30 dakikada bir (GitHub bazen tek çalıştırmayı atlar, sık çalışırsa sorun olmaz)
   workflow_dispatch: {}       # elle de çalıştırılabilir
 
 permissions:
   contents: read
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
 
 jobs:
   ping:
