@@ -121,6 +121,70 @@ def _url(c: dict) -> str:
     return f"https://api.github.com/repos/{c['depo']}/contents/{yol}"
 
 
+def _gh_mesaj(govde: bytes) -> str:
+    """GitHub hata gövdesindeki 'message' alanı (yoksa kısa ham metin). Token içermez, 160 karaktere kısaltılır."""
+    try:
+        m = json.loads(govde).get("message", "")
+    except Exception:
+        m = (govde or b"")[:120].decode("utf-8", "replace")
+    return str(m)[:160]
+
+
+def _istek_ozeti(yontem: str, url: str, durum: int, govde: bytes) -> str:
+    """Hata ayıklamak için: yapılan isteğin adresi ve GitHub'ın yanıt mesajı (Authorization başlığı/token ASLA yazılmaz)."""
+    return f" [İstek: {yontem} {url.split('?')[0]} → HTTP {durum}; GitHub: \"{_gh_mesaj(govde)}\"]"
+
+
+def _depo_url(c: dict) -> str:
+    return f"https://api.github.com/repos/{c['depo']}"
+
+
+def depo_durumu(c: dict) -> tuple[bool, str]:
+    """Salt okunur teşhis: depo var mı, token geçerli mi, dal var mı. (tamam, açıklama). Token/anahtar yazılmaz."""
+    d, g = _http("GET", _depo_url(c), c["github_token"])
+    ayr = _istek_ozeti("GET", _depo_url(c), d, g)
+    if d == 401:
+        return False, ("GitHub token geçersiz veya süresi dolmuş (HTTP 401). GitHub'da yeni bir token oluşturup Secrets'taki "
+                       "[yedek] github_token değerini değiştirin." + ayr)
+    if d == 404:
+        return False, (f"Depo bulunamadı veya bu token o depoya erişemiyor (HTTP 404). Kontrol edin: 1) Secrets'taki depo adı "
+                       f"('{c['depo']}') sahip/depo biçiminde ve doğru mu, depo gerçekten var mı; 2) token oluştururken "
+                       "'Only select repositories' altında bu depo seçildi mi." + ayr)
+    if d != 200:
+        return False, f"Depo sorgulanamadı (HTTP {d})." + ayr
+    try:
+        j = json.loads(g)
+    except Exception:
+        j = {}
+    izin = j.get("permissions")
+    if isinstance(izin, dict) and izin.get("push") is False:
+        return False, ("Depoya erişim var ama yazma izni yok. Token ayarında Repository permissions > Contents: "
+                       "'Read and write' seçilmeli." + ayr)
+    dal_url = f"{_depo_url(c)}/branches/{urllib.parse.quote(c['dal'], safe='')}"
+    d2, g2 = _http("GET", dal_url, c["github_token"])
+    if d2 == 404:
+        return False, (f"Depo bulundu ama '{c['dal']}' dalı yok (depo boş olabilir). GitHub'da depoyu açıp 'Add a README' ile "
+                       f"ilk dosyayı oluşturun veya Secrets'ta dal = doğru dal adı olsun." + _istek_ozeti("GET", dal_url, d2, g2))
+    return True, "Depo ve dal erişilebilir görünüyor."
+
+
+def _hata_nedeni(c: dict, durum: int, yontem: str = "", url: str = "", govde: bytes = b"") -> str:
+    """Yedek yazma/okuma hatasında HTTP kodunu anlaşılır nedene çevirir (ek salt okunur sorgularla)."""
+    ayr = _istek_ozeti(yontem, url, durum, govde) if yontem else ""
+    if durum in (401, 404):
+        ok, mesaj = depo_durumu(c)
+        if not ok:
+            return mesaj + ayr
+        return ("Depo ve dal bulundu ama dosya yazılamadı (HTTP %d). Token'ın Repository permissions > Contents: "
+                "'Read and write' izni olmalı; ayrıca Secrets'taki yol/dal değerlerine bakın." % durum) + ayr
+    if durum == 403:
+        return ("Yazma reddedildi (HTTP 403): token izni yetersiz veya GitHub istek sınırına takıldınız. "
+                "Biraz bekleyip tekrar deneyin." + ayr)
+    if durum == 422:
+        return "GitHub isteği reddetti (HTTP 422): dal veya dosya yolu geçersiz olabilir." + ayr
+    return f"HTTP {durum}" + ayr
+
+
 def _temizle(metin: str, c: dict | None) -> str:
     for gizli in ((c or {}).get("github_token", ""), (c or {}).get("anahtar", "")):
         if gizli:
@@ -163,7 +227,8 @@ def yukle(c: dict | None = None) -> str:
     _depoyu_dogrula(c)      # açılışta depoya erişilemediyse, mevcut yedeğin üzerine yazmadan önce bir kez daha dener
     sifreli = sifrele(db.veritabani_yedegi_uret(), c["anahtar"])
     url = _url(c)
-    durum, govde = _http("GET", f"{url}?ref={urllib.parse.quote(c['dal'])}", c["github_token"])
+    get_url = f"{url}?ref={urllib.parse.quote(c['dal'])}"
+    durum, govde = _http("GET", get_url, c["github_token"])
     sha = None
     if durum == 200:
         try:
@@ -171,14 +236,14 @@ def yukle(c: dict | None = None) -> str:
         except Exception:
             sha = None
     elif durum not in (404,):
-        raise RuntimeError(f"Depo okunamadı (HTTP {durum}). Depo adı ve erişim izni kontrol edilmeli.")
+        raise RuntimeError(f"Depo okunamadı: {_hata_nedeni(c, durum, 'GET', get_url, govde)}")
     istek = {"message": "yedek " + datetime.now(db.TZ).strftime("%Y-%m-%d %H:%M:%S"),
              "content": base64.b64encode(sifreli).decode(), "branch": c["dal"]}
     if sha:
         istek["sha"] = sha
     durum, govde = _http("PUT", url, c["github_token"], json.dumps(istek).encode())
     if durum not in (200, 201):
-        raise RuntimeError(f"Yedek yazılamadı (HTTP {durum}). Token'ın bu depoya 'Contents: Read and write' izni olmalı.")
+        raise RuntimeError(f"Yedek yazılamadı: {_hata_nedeni(c, durum, 'PUT', url, govde)}")
     return f"{len(sifreli) // 1024} KB şifreli yedek yazıldı."
 
 
@@ -187,12 +252,12 @@ def indir(c: dict | None = None) -> bytes | None:
     c = c or yapilandirma()
     if not c:
         return None
-    durum, govde = _http("GET", f"{_url(c)}?ref={urllib.parse.quote(c['dal'])}", c["github_token"],
-                         kabul="application/vnd.github.raw+json", timeout=40)
+    get_url = f"{_url(c)}?ref={urllib.parse.quote(c['dal'])}"
+    durum, govde = _http("GET", get_url, c["github_token"], kabul="application/vnd.github.raw+json", timeout=40)
     if durum == 404:
         return None
     if durum != 200:
-        raise RuntimeError(f"Yedek indirilemedi (HTTP {durum}).")
+        raise RuntimeError(f"Yedek indirilemedi: {_hata_nedeni(c, durum, 'GET', get_url, govde)}")
     return coz(govde, c["anahtar"])
 
 
@@ -245,7 +310,14 @@ def dene() -> tuple[bool, str]:
     except Exception as exc:
         return False, _temizle(f"{type(exc).__name__}: {exc}", c)
     if veri is None:
-        return True, "Depoya erişildi, henüz yedek yok. 'Şimdi yedekle' ile ilk yedeği yazın."
+        ok, mesaj = depo_durumu(c)           # 404 hem "dosya yok" hem "depo/izin/dal sorunu" olabilir: ayırt et
+        if not ok:
+            return False, mesaj
+        get_url = f"{_url(c)}?ref={urllib.parse.quote(c['dal'])}"
+        d, g = _http("GET", get_url, c["github_token"])
+        return True, ("Depoya erişildi (depo ve dal tamam), henüz yedek yok. 'Şimdi yedekle' ile ilk yedeği yazın."
+                      + _istek_ozeti("GET", get_url, d, g))
+        return True, "Depoya erişildi (depo ve dal tamam), henüz yedek yok. 'Şimdi yedekle' ile ilk yedeği yazın."
     if not veri.startswith(b"SQLite format 3"):
         return False, "Yedek çözüldü ama geçerli bir veritabanı değil."
     return True, f"Erişim ve şifre çözme başarılı ({len(veri) // 1024} KB)."

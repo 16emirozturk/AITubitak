@@ -3121,6 +3121,25 @@ for _k, _v in _V316_EN.items():
     CATALOG.setdefault(_k, _v)
 
 
+_V322_EN = {
+    "Deneme verilerini sil": "Delete test data",
+    "Yalnızca deneme sırasında oluşan kayıtları temizlemek içindir. Otomatik silme yoktur: kategorileri siz seçer, onaylar ve SIL yazarsınız. Önce yedek alınır; yedek alınamazsa hiçbir şey silinmez. Yönetim günlüğü, ayarlar ve hesaplar silinmez.": "Only for clearing records created during testing. There is no automatic deletion: you choose the categories, confirm and type SIL. A backup is taken first; if it fails nothing is deleted. The admin log, settings and accounts are never deleted.",
+    "Bildirimler ve bağlı kayıtlar (inceleme notları, işlem geçmişi, ek bilgiler)": "Reports and linked records (review notes, action history, extra info)",
+    "Önleyici çalışma kayıtları ve geçmişi": "Preventive activity records and history",
+    "Giriş deneme kayıtları": "Login attempt records",
+    "Seçili kayıtların kalıcı olarak silineceğini ve geri alınamayacağını anlıyorum": "I understand the selected records will be permanently deleted and cannot be restored",
+    "Onay için SIL yazın": "Type SIL to confirm",
+    "Seçili deneme verilerini sil": "Delete selected test data",
+    "Yedek alınamadı, hiçbir şey silinmedi:": "Backup failed, nothing was deleted:",
+    "Silinemedi:": "Could not delete:",
+    "Deneme verileri silindi:": "Test data deleted:",
+    "uzak yedek de alındı.": "remote backup was also taken.",
+    "Silme öncesi yedeği indir": "Download the pre-deletion backup",
+}
+for _k, _v in _V322_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
 _V319_EN = {
     "Açılışta yedek deposuna erişilemedi veya henüz doğrulanamadı. İyi yedeğin üzerine yazmamak için erişim doğrulanana kadar yedek yazılmaz. Bir sonraki değişiklikte erişim otomatik yeniden denenir.": "The backup repository could not be reached at startup or is not verified yet. To avoid overwriting a good backup, no backup is written until access is verified. Access is retried automatically on the next change.",
     "Yönetici veya öğretmen hesabı yapılandırılmamış. Streamlit Secrets içinde [hesaplar.yonetici] veya [hesaplar.ogretmenler.ogretmen1] bölümü tanımlanmalıdır.": "No admin or teacher account is configured. Define [hesaplar.yonetici] or [hesaplar.ogretmenler.ogretmen1] in Streamlit Secrets.",

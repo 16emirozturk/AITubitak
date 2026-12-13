@@ -32,6 +32,7 @@ import kurucu_araclari
 import yonetici_izleme
 import sifreli_yedek
 import uzak_yedek
+import deneme_verisi
 import rapor_modern
 import risk_analizi as risk
 import stil
@@ -53,7 +54,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.21.1"
+APP_SURUMU = "3.22.0"
 ss = st.session_state
 
 
@@ -1708,6 +1709,40 @@ def _kurucu_islem(islem: str, ayrinti: str = "") -> None:
     db.denetim_ekle(ss.yonetici_adi, "Kurucu: " + islem, ayrinti)
 
 
+def _deneme_verisi_karti() -> None:
+    """GEÇİCİ: Kurucu'nun deneme verilerini tek seferde silmesi. Kaldırmak için bu fonksiyonu, çağrısını ve deneme_verisi.py'yi silin."""
+    with st.container(border=True):
+        st.markdown("**" + _tr("Deneme verilerini sil") + "**")
+        st.caption(_tr("Yalnızca deneme sırasında oluşan kayıtları temizlemek içindir. Otomatik silme yoktur: kategorileri siz seçer, onaylar ve SIL yazarsınız. Önce yedek alınır; yedek alınamazsa hiçbir şey silinmez. Yönetim günlüğü, ayarlar ve hesaplar silinmez."))
+        say = deneme_verisi.sayilar()
+        n = ss.get("dv_n", 0)       # her silmeden sonra anahtarlar değişir: onay kutuları sıfırlanır
+        sec = [k for k, (ad, _t) in deneme_verisi.KATEGORILER.items()
+               if st.checkbox(f"{_tr(ad)} ({say[k]})", key=f"dv_{k}_{n}", disabled=say[k] == 0) and say[k] > 0]
+        onay = st.checkbox(_tr("Seçili kayıtların kalıcı olarak silineceğini ve geri alınamayacağını anlıyorum"), key=f"dv_onay_{n}")
+        yazi = st.text_input(_tr("Onay için SIL yazın"), key=f"dv_yazi_{n}")
+        hazir = bool(sec) and onay and deneme_verisi.onay_gecerli(yazi)
+        if st.button(_tr("Seçili deneme verilerini sil"), disabled=not hazir, key=f"dv_sil_{n}", type="primary"):
+            try:
+                veri = db.veritabani_yedegi_uret()
+            except Exception as exc:
+                st.error(f"{_tr('Yedek alınamadı, hiçbir şey silinmedi:')} {exc}"); return
+            ss["dv_yedek"] = {"veri": veri, "ad": f"guvenli_okul_silme_oncesi_{datetime.now(db.TZ):%Y%m%d_%H%M}.db"}
+            uok, umesaj = (uzak_yedek.simdi_yedekle() if uzak_yedek.etkin_mi() else (False, ""))
+            try:
+                silinen = deneme_verisi.sil(sec, ss.yonetici_adi, yedek_alindi=True)
+            except Exception as exc:
+                st.error(f"{_tr('Silinemedi:')} {exc}"); return
+            ss.pop("izleme_ai", None)
+            ss["dv_n"] = n + 1
+            ss["_kurucu_not"] = True
+            ss["_kurucu_metin"] = (_tr("Deneme verileri silindi:") + " " + ", ".join(f"{k}: {v}" for k, v in silinen.items())
+                                   + (" · " + _tr("uzak yedek de alındı.") if uok else ""))
+            st.rerun()
+        if ss.get("dv_yedek"):
+            st.download_button(_tr("Silme öncesi yedeği indir"), ss["dv_yedek"]["veri"], file_name=ss["dv_yedek"]["ad"],
+                               mime="application/x-sqlite3", key="dv_indir")
+
+
 def _aktif_oturumlar_karti() -> None:
     """Açık yönetici/kurucu oturumları; Kurucu tek tek kapatabilir. Kendi oturumunu buradan kapatamaz."""
     with st.container(border=True):
@@ -1898,6 +1933,7 @@ def sayfa_kurucu_paneli() -> None:
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Duyuru kaldırıldı."; st.rerun()
 
     _aktif_oturumlar_karti()
+    _deneme_verisi_karti()      # GEÇİCİ (v3.22): kaldırmak için bu satırı ve deneme_verisi.py'yi silin
 
     with st.container(border=True):
         st.markdown("**" + _tr("Tüm oturumları kapat") + "**")
