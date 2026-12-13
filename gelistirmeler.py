@@ -193,6 +193,16 @@ def pdf_proje_raporu(dil: str = "Türkçe", font_dizinleri=None) -> bytes:
         return shape_text(_ceviri(metin, effective_language))
 
     demo_count = int(stats.get("demo", 0))
+    if demo_count == 0:      # canlı kullanımda "demo verileri" ifadesi yanlış olur: yalnızca toplu istatistik cümlesi
+        t[1] = shape_text({
+            "Türkçe": "Bu rapor toplu istatistiklerle oluşturulmuştur; kişisel bilgi içermez.",
+            "English": "Generated from aggregate statistics; it contains no personal information.",
+            "Deutsch": "Erstellt aus aggregierten Statistiken; enthält keine personenbezogenen Daten.",
+            "Français": "Établi à partir de statistiques agrégées ; ne contient aucune donnée personnelle.",
+            "Español": "Generado a partir de estadísticas agregadas; no contiene datos personales.",
+            "العربية": "أُنشئ باستخدام إحصاءات مجمعة؛ لا يحتوي على معلومات شخصية.",
+            "Azərbaycan dili": "Ümumiləşdirilmiş statistika əsasında yaradılıb; şəxsi məlumat daxil deyil.",
+        }[effective_language])
     level_rows = [((f"{L(sv)}: {L(ac)}" if effective_language == "العربية" else f"{L(sv)} ({L(ac)})"), int(stats.get("oncelik_seviyesi", {}).get(sv, 0)))
                   for sv, ac in (("Kırmızı", "Acil insan değerlendirmesi"), ("Turuncu", "Yüksek öncelik"),
                                  ("Sarı", "Öncelikli inceleme"), ("Mavi", "Standart inceleme / destek"))]

@@ -54,7 +54,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.22.0"
+APP_SURUMU = "3.23.0"
 ss = st.session_state
 
 
@@ -515,7 +515,7 @@ def _bildirim_basari_karti(son: dict) -> None:
                            file_name="guvenli_okul_takip_kodu.txt", mime="text/plain", key="kod_indir")
         st.caption("Sayfayı yenilersen bu kod yeniden gösterilemez. Kodu şimdi not al veya dosya olarak kaydet.")
         if son["maskelenen"]:
-            st.info("Açıklamandaki şu bilgiler gizlilik için otomatik gizlendi: " + ", ".join(son["maskelenen"]) + ".")
+            st.info("Açıklamandaki şu bilgiler gizlilik için otomatik gizlendi: " + ", ".join(_maske_adi(x) for x in son["maskelenen"]) + ".")
         if son["oncelik"] in ("Acil", "Yüksek") or son.get("acil_destek") == "Evet":
             st.error("Yazdıkların için endişeleniyoruz. Şu an güvende değilsen ya da kendini veya başkasını "
                      "tehlikede hissediyorsan lütfen hemen güvendiğin bir yetişkine, okul rehber öğretmenine "
@@ -884,7 +884,7 @@ def _kayit_detayi(k: dict) -> None:
                 st.caption(format_timestamp(e["zaman"], ss.get("dil", "Türkçe")))
                 guvenli_metin(e["metin"])
     with st.expander("Otomatik sinyal ve değerlendirme notu", expanded=k["oncelik"] in ("Acil", "Yüksek")):
-        st.write(f"**Öncelik sinyali:** {k['oncelik']}")
+        st.write(f"**{_tr('Öncelik sinyali')}:** {_tr(k['oncelik'])}")
         kategori_goster = ", ".join(_tr(x) for x in (k["kategoriler"] or "").split(", ") if x)
         st.write(f"**Kategoriler:** {kategori_goster or '—'}")
         st.markdown(f"**{_tr('Eşleşen ifadeler:')}**")
@@ -892,7 +892,7 @@ def _kayit_detayi(k: dict) -> None:
         for u in filter(None, (k["baglam_uyarilari"] or "").split(" | ")):
             st.warning(_tr(u))
         if k["maskelenen"]:
-            maskeli_turler = ", ".join(_tr(x) for x in (k["maskelenen"] or "").split(", "))
+            maskeli_turler = ", ".join(_maske_adi(x) for x in (k["maskelenen"] or "").split(", ") if x)
             st.caption(f"Açıklamada otomatik maskelenen bilgi türleri: {maskeli_turler}")
         # Basit kalite kontrolü: kayıt silmez; yalnızca incelemeciye dikkat notu verir.
         aciklama_kontrol = (k.get("aciklama") or "").strip()
@@ -918,7 +918,7 @@ def _inceleme_formlari(k: dict) -> None:
                              index=BIRIMLER.index(k["birim"]) if k["birim"] in BIRIMLER else 0)
         sorumlu = st.text_input("Sorumlu öğretmen / yetkili kişi", value=k.get("sorumlu_kisi") or "",
                                 max_chars=db.MAKS_SORUMLU_UZUNLUGU, key=f"sorumlu_{no}",
-                                placeholder="Örn. Rehber öğretmen (demo için gerçek ad yazmayın)")
+                                placeholder="Örn. Rehber öğretmen (öğrenci adı yazmayın)")
         oneri = onc.kayit_icin_oneri(k)
         secenekler = [""] + list(reversed(onc.SEVIYELER))
         mevcut = k.get("nihai_oncelik") or ""
@@ -1501,7 +1501,7 @@ def sayfa_etki_merkezi() -> None:
     yonetici_gerekli("Etki Merkezi")
     st.title("Etki Merkezi")
     st.caption("Anonim ve toplu bildirim eğilimlerinden hareketle önleyici çalışmalar planlayın ve takip edin.")
-    st.info("Bu bölüm demo amaçlıdır. Sorumlu öğretmen/yetkili kişi bilgisini yönetici kendisi girer. Bu sürümde gerçek öğrenci veya personel bilgisi yerine örnek veri kullanın.")
+    st.info("Sorumlu öğretmen/yetkili kişi bilgisini yönetici kendisi girer. Öğrenci adı, telefon gibi kişisel bilgileri bu alanlara yazmayın.")
     ozet = db.onleyici_ozeti()
     kartlar = st.columns(4)
     for kolon, etiket in zip(kartlar, ("Planlandı", "Devam ediyor", "Tamamlandı", "Toplam")):
@@ -1703,6 +1703,15 @@ def sayfa_yonetim_gunlugu() -> None:
         st.dataframe([{"Zaman":format_timestamp(r["zaman"],ss.get("dil")),"Kullanıcı":r["aktor"],"İşlem":_tr(r["islem"]),"Ayrıntı":r["ayrinti"]} for r in satirlar],hide_index=True,width="stretch")
     else: st.info("Aramayla eşleşen işlem bulunamadı.")
     altbilgi()
+
+
+_MASKE_TURLERI = {"telefon": "phone number", "e-posta": "e-mail address", "kart no": "card number",
+                  "T.C. kimlik no": "national ID number", "IBAN": "IBAN"}
+
+
+def _maske_adi(tur: str) -> str:
+    """Maskelenen bilgi türünün adı (Türkçe dışında İngilizce; diğer dillerde İngilizce yedek)."""
+    return tur if ss.get("dil", "Türkçe") == "Türkçe" else _MASKE_TURLERI.get(tur, tur)
 
 
 def _kurucu_islem(islem: str, ayrinti: str = "") -> None:

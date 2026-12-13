@@ -3121,6 +3121,45 @@ for _k, _v in _V316_EN.items():
     CATALOG.setdefault(_k, _v)
 
 
+_V323B_EN = {
+    "Onam formu (PDF)": "Consent form (PDF)",
+    "Yazdırıp doldurulacak boş A4 form. Hiçbir veri toplamaz; köşeli parantezli alanları okul/danışman doldurur.":
+        "A blank A4 form to print and fill in. It collects no data; the school/advisor completes the fields in square brackets.",
+    "Form türü": "Form type",
+    "Onam formu PDF üretilemedi:": "Could not generate the consent form PDF:",
+    "Gönüllü katılım ve veli onam formu (PDF)": "Voluntary participation and parental consent form (PDF)",
+}
+for _k, _v in _V323B_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
+_V323_EN = {
+    "okul yönetimi ve rehberlik servisi": "school administration and guidance service",
+    "Okul yönetimi ve veri sorumlusu tarafından, hukuk danışmanıyla belirlenir ve okul tarafından duyurulur.":
+        "Determined by the school administration and the data controller together with legal counsel, and announced by the school.",
+    "Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular yurt dışında olabilir.":
+        "The application is hosted on Streamlit Community Cloud; the servers may be located abroad.",
+    "Yapay zekâ analizi açıksa yalnızca maskelenmiş metin ve dört form cevabı yurt dışındaki yapay zekâ servisinde (Groq) işlenir.":
+        "If AI analysis is on, only the masked text and the four form answers are processed by the AI service (Groq), which is located abroad.",
+    "Bildirimler, inceleme notları, ek bilgiler, önleyici çalışmalar ve denetim geçmişi için 180/360 gün sonunda otomatik silme uygulanmaz. Veriler süre dolduğu için silinmez. Mevzuata uygun saklama-imha politikası, veri sorumlusu ve hukuk danışmanı tarafından ayrıca belirlenmelidir.":
+        "No automatic deletion is applied after 180/360 days to reports, review notes, additional information, preventive activities or the audit history. Data is not deleted because a period has ended. A retention and destruction policy compliant with the legislation must be set separately by the data controller and legal counsel.",
+    "Süre dolumuyla otomatik silinmez": "Not deleted automatically when a period ends",
+    "Hangi verinin neden toplandığını ve saklama yaklaşımını açıklar. Metinler taslaktır.":
+        "Explains which data is collected and why, and the retention approach. The texts are drafts.",
+    "Bu metin teknik bir taslaktır; resmî aydınlatma metni için okul müdürlüğü ve hukuk danışmanı onayı gerekir.":
+        "This text is a technical draft; the school principal's office and legal counsel must approve the official privacy notice.",
+    "- Yönetici ve öğretmen ekranlarında kayıt silme düğmesi yoktur.": "- There is no record-deletion button on the administrator and teacher screens.",
+    "- Yalnızca Kurucu, deneme verilerini temizlemek için, yedek alıp yazılı onay vererek elle silme yapabilir; her silme yönetim günlüğüne yazılır.":
+        "- Only the Founder can delete records manually, to clear test data, after taking a backup and giving written confirmation; every deletion is written to the administration log.",
+    "- Bu ayar, mevzuata uygun saklama-imha yükümlülüklerinin yerine geçmez.": "- This setting does not replace retention and destruction obligations required by law.",
+    "Sorumlu öğretmen/yetkili kişi bilgisini yönetici kendisi girer. Öğrenci adı, telefon gibi kişisel bilgileri bu alanlara yazmayın.":
+        "The administrator enters the responsible teacher/authorised person themselves. Do not write personal information such as student names or phone numbers in these fields.",
+    "Örn. Rehber öğretmen (öğrenci adı yazmayın)": "E.g. Guidance counsellor (do not write student names)",
+}
+for _k, _v in _V323_EN.items():
+    CATALOG.setdefault(_k, _v)
+
+
 _V322_EN = {
     "Deneme verilerini sil": "Delete test data",
     "Yalnızca deneme sırasında oluşan kayıtları temizlemek içindir. Otomatik silme yoktur: kategorileri siz seçer, onaylar ve SIL yazarsınız. Önce yedek alınır; yedek alınamazsa hiçbir şey silinmez. Yönetim günlüğü, ayarlar ve hesaplar silinmez.": "Only for clearing records created during testing. There is no automatic deletion: you choose the categories, confirm and type SIL. A backup is taken first; if it fails nothing is deleted. The admin log, settings and accounts are never deleted.",

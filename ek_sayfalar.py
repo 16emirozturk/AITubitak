@@ -173,8 +173,8 @@ def trend() -> None:
 
 
 # ================================================ E) GİZLİLİK, KVKK VE ONAM PANELİ
-AYDINLATMA = """\
-**Veri sorumlusu:** [OKUL ADI / KURUM] · **İletişim:** [KVKK İLETİŞİM ADRESİ]
+_AYDINLATMA_SABLON = """\
+**Veri sorumlusu:** {sorumlu} · **İletişim:** {iletisim}
 
 **İşlenen veriler:** Bildirim formunda yazdığınız olay bilgisi (tür, ortam, zaman, açıklama). Ad, soyad, sınıf,
 telefon istenmez. Açıklamadaki telefon, T.C. kimlik no, e-posta ve IBAN otomatik maskelenir.
@@ -182,20 +182,52 @@ telefon istenmez. Açıklamadaki telefon, T.C. kimlik no, e-posta ve IBAN otomat
 **Amaç:** Akran zorbalığı bildirimlerinin yetkili kişilerce incelenmesi ve öğrencinin korunması. Veriler başka
 amaçla kullanılmaz. Otomatik sinyal yalnızca inceleme sırasına yardımcıdır; hiçbir karar otomatik verilmez.
 
-**Hukuki sebep:** [HUKUK DANIŞMANI BELİRLEYECEK: ör. KVKK m.5/2 ilgili bendi / açık rıza / veli onamı]
+**Hukuki sebep:** {hukuki}
 
-**Aktarım:** Veriler yetkili okul personeli dışında paylaşılmaz. [BARINDIRMA YERİ VE YURT DIŞI AKTARIM DURUMU YAZILACAK]
+**Aktarım:** Veriler yetkili okul personeli dışında paylaşılmaz. Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular yurt dışında olabilir. Yapay zekâ analizi açıksa yalnızca maskelenmiş metin ve dört form cevabı yurt dışındaki yapay zekâ servisinde (Groq) işlenir.
 
-**Saklama ve imha:** Bu demo sürümünde bildirimler, inceleme notları, ek bilgiler, önleyici çalışmalar ve denetim geçmişi için 180/360 gün sonunda otomatik silme uygulanmaz. Veriler süre dolduğu için silinmez. Gerçek okul kullanımından önce veri sorumlusu, hukuk danışmanı ve okul yönetimi tarafından mevzuata uygun saklama-imha politikası ayrıca belirlenmelidir.
+**Saklama ve imha:** Bildirimler, inceleme notları, ek bilgiler, önleyici çalışmalar ve denetim geçmişi için 180/360 gün sonunda otomatik silme uygulanmaz. Veriler süre dolduğu için silinmez. Mevzuata uygun saklama-imha politikası, veri sorumlusu ve hukuk danışmanı tarafından ayrıca belirlenmelidir.
 
 **Haklarınız:** KVKK m.11 kapsamındaki haklar için yukarıdaki adrese başvurabilirsiniz. Anonim bildirimlerde bildirimi
 size bağlamak mümkün olmadığından bazı haklar (erişim, düzeltme) teknik olarak kullanılamayabilir.
 """
 
+_VARSAYILAN_KVKK = {
+    "sorumlu": "Bozüyük Fen Lisesi",
+    "iletisim": "okul yönetimi ve rehberlik servisi",
+    "hukuki": "Okul yönetimi ve veri sorumlusu tarafından, hukuk danışmanıyla belirlenir ve okul tarafından duyurulur.",
+}
+
+
+def _kvkk_ayarlari() -> tuple[dict, bool]:
+    """Streamlit Secrets [kvkk] bölümü: veri_sorumlusu, iletisim, hukuki_sebep. Yoksa güvenli varsayılan; (ayarlar, tamam_mi)."""
+    try:
+        ham = dict(st.secrets.get("kvkk", {}))
+    except Exception:
+        ham = {}
+    harita = {"sorumlu": "veri_sorumlusu", "iletisim": "iletisim", "hukuki": "hukuki_sebep"}
+    sonuc, tamam = {}, True
+    for k, anahtar in harita.items():
+        v = str(ham.get(anahtar, "")).strip()
+        if v:
+            sonuc[k] = v[:300]
+        else:
+            sonuc[k] = _VARSAYILAN_KVKK[k]
+            tamam = tamam and k == "sorumlu"
+    return sonuc, tamam
+
+
+def aydinlatma_metni() -> tuple[str, bool]:
+    ayar, tamam = _kvkk_ayarlari()
+    return _AYDINLATMA_SABLON.format(**ayar), tamam
+
+
+AYDINLATMA = _AYDINLATMA_SABLON.format(**_VARSAYILAN_KVKK)     # geriye dönük uyumluluk (testler/içe aktarma)
+
 ENVANTER = (
-    ("Olay açıklaması (maskelenmiş)", "Bildirimi incelemek", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez (demo politikası)",
+    ("Olay açıklaması (maskelenmiş)", "Bildirimi incelemek", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez",
      "Serbest metin; üçüncü kişilerin adı geçebilir, maskeleme adları yakalamaz."),
-    ("Olay türü, ortam, zaman, tekrar", "İstatistik ve önceliklendirme", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez (demo politikası)",
+    ("Olay türü, ortam, zaman, tekrar", "İstatistik ve önceliklendirme", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez",
      "Seçmeli alanlar."),
     ("Takip kodu", "Durum sorgulama, ek bilgi", "Bildirim gönderildiğinde", "Kayıtla birlikte",
      "Rastgele; kimlikle ilişkisiz."),
@@ -267,19 +299,18 @@ def _onam_simulasyonu() -> None:
         st.markdown("Bu aşamadan sonra katılımcı bildirim formunu kullanabilir. Katılımcıdan **ad, sınıf, telefon "
                     "istenmez**; onay kaydı bu uygulamada tutulmaz, okulda yazılı saklanır.")
         st.button("Baştan başla", on_click=_onam_sifirla, key="onam_reset")
-    from i18n import translate as _tr
+    import onam_formu
     dil = ss.get("dil", "Türkçe")
-    dosya_adlari = {
-        "Türkçe": "onam_formu_taslak.txt",
-        "English": "consent_form_draft.txt",
-        "Deutsch": "einwilligungsformular_entwurf.txt",
-        "Français": "formulaire_consentement_projet.txt",
-        "Español": "formulario_consentimiento_borrador.txt",
-        "العربية": "نموذج_الموافقة_مسودة.txt",
-        "Azərbaycan dili": "raziliq_formasi_layihe.txt",
-    }
-    st.download_button("Gönüllü katılım ve veli onam formu taslağı (.txt)", _tr(ONAM_TASLAK),
-                       file_name=dosya_adlari.get(dil, "onam_formu_taslak.txt"), mime="text/plain")
+    st.markdown("**" + _tr("Onam formu (PDF)") + "**")
+    st.caption(_tr("Yazdırıp doldurulacak boş A4 form. Hiçbir veri toplamaz; köşeli parantezli alanları okul/danışman doldurur."))
+    yas = st.radio("Form türü", [onam_formu.YAS_KUCUK, onam_formu.YAS_BUYUK], key="onam_pdf_yas", horizontal=True)
+    try:
+        pdf = onam_formu.onam_formu_pdf(yas, dil)
+    except Exception as exc:                      # yazı tipi/kütüphane sorunu arayüzü bozmasın
+        st.error(f"{_tr('Onam formu PDF üretilemedi:')} {exc}")
+        return
+    st.download_button("Gönüllü katılım ve veli onam formu (PDF)", pdf, file_name=onam_formu.dosya_adi(onam_formu.dil_sec(dil), yas),
+                       mime="application/pdf", key="onam_pdf_indir")
 
 
 def mimari(ai: dict) -> None:
@@ -296,13 +327,22 @@ def mimari(ai: dict) -> None:
             st.markdown("\n".join(f"- {tr}" for tr, _ in maddeler))
 
 
+try:                                         # geçici Kurucu aracı varsa (v3.22) dürüstçe belirtilir; araç silinince madde kendiliğinden kalkar
+    import deneme_verisi as _dv                                 # noqa: F401
+    _DENEME_SILME_MADDESI = ("- Yalnızca Kurucu, deneme verilerini temizlemek için, yedek alıp yazılı onay vererek elle silme yapabilir; "
+                             "her silme yönetim günlüğüne yazılır.\n")
+except ImportError:
+    _DENEME_SILME_MADDESI = ""
+
+
 def kvkk(yonetici: bool) -> None:
     _baslik("GİZLİLİK", "Gizlilik ve KVKK paneli",
-            "Hangi verinin neden toplandığını ve demo sürümündeki saklama yaklaşımını açıklar. Metinler taslaktır.")
+            "Hangi verinin neden toplandığını ve saklama yaklaşımını açıklar. Metinler taslaktır.")
     s1, s2, s3, s4 = st.tabs(["Aydınlatma metni", "Veri envanteri", "Saklama politikası", "Onam akışı (simülasyon)"])
     with s1:
-        st.markdown(AYDINLATMA)
-        st.warning("Köşeli parantezli alanlar doldurulmadan ve hukuk danışmanı onaylamadan yayımlanmamalıdır.")
+        _metin, _tamam = aydinlatma_metni()
+        st.markdown(_metin)
+        st.info("Bu metin teknik bir taslaktır; resmî aydınlatma metni için okul müdürlüğü ve hukuk danışmanı onayı gerekir.")
     with s2:
         st.dataframe([dict(zip(("Veri", "Amaç", "Ne zaman", "Saklama", "Not"), r)) for r in ENVANTER],
                      hide_index=True)
@@ -320,6 +360,8 @@ def kvkk(yonetici: bool) -> None:
     with s3:
         st.markdown("**Veri saklama politikası**")
         st.success("Bu sürümde bildirimler, ek bilgiler, inceleme notları, önleyici çalışma kayıtları ve denetim günlüğü 180/360 gün gibi bir süre sonunda otomatik silinmez.")
-        st.markdown("- Otomatik veri temizliği ve süreye bağlı kayıt silme kapalıdır.\n- Kayıt silme düğmesi yönetim ekranından kaldırılmıştır.\n- Verileri korumak için düzenli SQLite yedeği alınmalıdır.\n- Bu demo ayarı, gerçek okulda mevzuata uygun saklama-imha yükümlülüklerinin yerine geçmez.")
+        st.markdown("- Otomatik veri temizliği ve süreye bağlı kayıt silme kapalıdır.\n- Yönetici ve öğretmen ekranlarında kayıt silme düğmesi yoktur.\n"
+                    + _DENEME_SILME_MADDESI +
+                    "- Verileri korumak için düzenli SQLite yedeği alınmalıdır.\n- Bu ayar, mevzuata uygun saklama-imha yükümlülüklerinin yerine geçmez.")
     with s4:
         _onam_simulasyonu()

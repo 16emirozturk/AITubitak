@@ -1,0 +1,13 @@
+# Güvenli Okul: canlı kullanım için güvenlik/gizlilik ayarları (v3.22)
+[client]
+# Beklenmeyen bir hata olursa ziyaretçiye yığın izi veya iç ayrıntı gösterilmez.
+showErrorDetails = "none"
+# Geliştirici menüsü ziyaretçilere gösterilmez.
+toolbarMode = "minimal"
+
+[browser]
+# Kullanım istatistiği (telemetri) gönderilmez.
+gatherUsageStats = false
+
+[server]
+enableXsrfProtection = true

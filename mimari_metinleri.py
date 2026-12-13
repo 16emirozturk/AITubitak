@@ -4,6 +4,13 @@ BASLIK = ("Gizlilik ve güvenlik mimarisi", "Privacy and security architecture")
 ALT = ("Hangi verinin toplandığı, nerede durduğu, kime gittiği ve nelerin sınırlı kaldığı bu sayfada açıkça anlatılır.",
        "This page explains what data is collected, where it is kept, who receives it and what the limits are.")
 
+try:      # geçici Kurucu aracı (v3.22) varsa dürüstçe belirtilir; araç kaldırılınca madde kendiliğinden kalkar
+    import deneme_verisi as _dv                                                       # noqa: F401
+    _DENEME = (("Kurucu, yalnızca deneme verilerini temizlemek için, yedek alıp yazılı onay vererek elle silme yapabilir; her silme yönetim günlüğüne yazılır. Otomatik silme yoktur.",
+                "The Founder can delete records manually, only to clear test data, after taking a backup and giving written confirmation; every deletion is written to the administration log. There is no automatic deletion."),)
+except ImportError:
+    _DENEME = ()
+
 SEKMELER = (
     ("Sıfır profil ilkesi", "Zero-profile principle", (
         ("Öğrenciler için hesap, kullanıcı adı, parola veya profil yoktur; bildirim için ad, sınıf, telefon veya e-posta istenmez.",
@@ -30,8 +37,8 @@ SEKMELER = (
          "5. PDF and statistics outputs contain only aggregate counts, never descriptions or tracking codes."),
     )),
     ("Güvenlik önlemleri", "Security measures", (
-        ("Yönetici ve Kurucu parolaları kaynak kodda değil, sunucu gizli ayarlarında (secrets) PBKDF2-SHA256 özeti olarak tutulur.",
-         "Administrator and Founder passwords are not in the source code; they are kept in server secrets as PBKDF2-SHA256 digests."),
+        ("Yönetici, öğretmen ve Kurucu parolaları kaynak kodda değil, sunucu gizli ayarlarında (secrets) PBKDF2-SHA256 özeti olarak tutulur.",
+         "Administrator, teacher and Founder passwords are not in the source code; they are kept in server secrets as PBKDF2-SHA256 digests."),
         ("Hatalı girişlerde geçici kilit, 30 dakikalık oturum zaman aşımı ve rol bazlı sayfa yetkisi uygulanır.",
          "Failed logins trigger a temporary lockout; sessions expire after 30 minutes and pages are protected by role."),
         ("Tüm veritabanı sorguları parametrelidir; kullanıcı metni arayüzde kaçışlanarak gösterilir.",
@@ -42,7 +49,15 @@ SEKMELER = (
          "Records are never deleted automatically; quarantine is only a view separation and can be reversed."),
         ("Güvenli yedek geri yükleme, işlemden önce otomatik kopya alır.",
          "Safe backup restore makes an automatic copy before the operation."),
-    )),
+        ("Kurucu girişi için isteğe bağlı iki adımlı doğrulama (telefondaki doğrulama uygulamasıyla 6 haneli kod) vardır; yönetici hesabı için de açılabilir.",
+         "Optional two-step verification (a 6-digit code from an authenticator app) is available for the Founder login and can also be enabled for the administrator account."),
+        ("Her öğretmen kendi kullanıcı adı ve parolasıyla girer; faaliyetleri ayrı izlenir ve Kurucu bir hesabı tek tıkla askıya alabilir. Yapay zekâ kimseyi kendiliğinden engellemez, karar Kurucudadır.",
+         "Each teacher signs in with their own username and password; activity is monitored per account and the Founder can suspend an account with one click. The AI never blocks anyone by itself; the Founder decides."),
+        ("Yönetim günlüğü zincirli bir mühürle korunur: sonradan değiştirilen veya silinen kayıt bütünlük kontrolünde görünür (gizli bir anahtar tanımlıysa kurcalama çok daha zordur).",
+         "The administration log is protected by a chained seal: a record that is later altered or removed shows up in the integrity check (tampering is much harder when a secret key is configured)."),
+        ("İsteğe bağlı olarak veritabanının şifreli bir kopyası özel bir GitHub deposuna yedeklenir; şifreleme anahtarı yalnızca gizli ayarlarda tutulur.",
+         "Optionally, an encrypted copy of the database is backed up to a private GitHub repository; the encryption key is kept only in the secrets."),
+    ) + _DENEME),
     ("Yapay zekâ ve veri", "AI and data", (
         ("Harici yapay zekâ (Groq; isteğe bağlı olarak Google Gemini) yalnızca okul yönetimi gizli ayarlara bir API anahtarı eklerse çalışır. Anahtar yoksa hiçbir veri dışarı gönderilmez.",
          "External AI (Groq; optionally Google Gemini) runs only if the school adds an API key to the secrets. Without a key, no data leaves the application."),
@@ -54,10 +69,14 @@ SEKMELER = (
          "If the connection drops, the key is invalid or the quota is exhausted, the system keeps working with the local rule engine."),
         ("Yapay zekâ puanı ve özeti karar değil, yönlendirmedir; kararı her zaman yetkili kişi verir.",
          "The AI score and summary are guidance, not a decision; an authorised person always decides."),
+        ("Yönetici izleme: Kurucu isterse, öğretmen hesaplarının yazdığı notlar ve önleyici çalışma kayıtları (kişisel bilgiler maskelenmiş olarak) aynı servise gönderilip olağandışı davranış için taranır. Öğrenci bildirim metinleri bu taramaya gönderilmez.",
+         "Administrator monitoring: if the Founder runs it, the notes written by teacher accounts and preventive-activity records (with personal information masked) are sent to the same service to be checked for unusual behaviour. Student report texts are not sent for this check."),
     )),
     ("Sınırlar ve açık riskler", "Limits and open risks", (
         ("Veritabanı dosyası uygulama tarafından ayrıca şifrelenmez; veri güvenliği barındırma ortamının disk şifrelemesine ve erişim denetimine de bağlıdır. Bağlantı şifrelemesi (HTTPS) barındırma sağlayıcısından gelir.",
          "The database file is not separately encrypted by the application; data security also depends on the hosting environment's disk encryption and access control. Transport encryption (HTTPS) comes from the hosting provider."),
+        ("Ücretsiz barındırmada uygulama yeniden başlarsa yerel veritabanı sıfırlanabilir. Şifreli uzak yedek tanımlıysa son yedekten geri yüklenir; tanımlı değilse düzenli yedek indirilmelidir.",
+         "On free hosting the local database can be reset when the application restarts. If an encrypted remote backup is configured it is restored from the latest backup; otherwise regular backups must be downloaded."),
         ("Serbest metin kişileri dolaylı olarak tanıtabilir; ‘tam anonim’ yerine ‘kimliksizleştirilmiş’ demek daha doğrudur. Metindeki kişi adları maskelenmez.",
          "Free text can indirectly identify people; ‘de-identified’ is more accurate than ‘fully anonymous’. Personal names inside the text are not masked."),
         ("Harici yapay zekâ kullanılırsa metin, sağlayıcının sunucularında işlenir; sağlayıcının veri saklama ve eğitim koşulları ve yurt dışı aktarım hukuken (KVKK) değerlendirilmelidir.",
