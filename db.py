@@ -1182,6 +1182,17 @@ def veritabani_yedegi_uret() -> bytes:
     finally:
         hedef.unlink(missing_ok=True)
 
+def veri_sayilari() -> dict:
+    """Hızlı (integrity_check'siz) kayıt sayıları: uzak yedek koruması 'veritabanı gerçekten boş mu' sorusu için."""
+    with baglanti() as conn:
+        def _n(tablo: str) -> int:
+            try:
+                return int(conn.execute(f"SELECT COUNT(*) FROM {tablo}").fetchone()[0])  # sabit tablo adları
+            except sqlite3.OperationalError:
+                return 0
+        return {"bildirim": _n("bildirimler"), "onleyici": _n("onleyici_calismalar"), "denetim": _n("denetim_kaydi")}
+
+
 def veritabani_durumunu_kontrol_et() -> dict:
     with baglanti() as conn:
         kontrol = conn.execute("PRAGMA integrity_check").fetchone()[0]

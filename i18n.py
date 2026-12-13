@@ -3122,6 +3122,7 @@ for _k, _v in _V316_EN.items():
 
 
 _V319_EN = {
+    "Açılışta yedek deposuna erişilemedi veya henüz doğrulanamadı. İyi yedeğin üzerine yazmamak için erişim doğrulanana kadar yedek yazılmaz. Bir sonraki değişiklikte erişim otomatik yeniden denenir.": "The backup repository could not be reached at startup or is not verified yet. To avoid overwriting a good backup, no backup is written until access is verified. Access is retried automatically on the next change.",
     "Yönetici veya öğretmen hesabı yapılandırılmamış. Streamlit Secrets içinde [hesaplar.yonetici] veya [hesaplar.ogretmenler.ogretmen1] bölümü tanımlanmalıdır.": "No admin or teacher account is configured. Define [hesaplar.yonetici] or [hesaplar.ogretmenler.ogretmen1] in Streamlit Secrets.",
     "Öğretmen hesapları": "Teacher accounts", "Ana yönetici": "Main admin", "Öğretmen": "Teacher", "Askıda": "Suspended", "Aktif": "Active",
     "Her öğretmen kendi kullanıcı adıyla girer; faaliyetleri ayrı izlenir, gerekirse yalnızca o hesap askıya alınır. Kimse otomatik engellenmez: yapay zekâ ve kurallar yalnızca uyarı üretir, karar Kurucu'nundur.": "Each teacher logs in with their own username; activity is monitored separately and only that account is suspended if needed. Nobody is blocked automatically: AI and rules only raise warnings, the Founder decides.",

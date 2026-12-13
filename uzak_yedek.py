@@ -28,7 +28,7 @@ GUNLUK_SINIR = 150         # bir günde en çok bu kadar yükleme (depo şişmes
 VARSAYILAN_YOL = "yedek/guvenli_okul.db.enc"
 UA = "GuvenliOkul-Yedek/1.0"
 
-_durum = {"acilis": "", "son_basari": "", "son_hata": "", "son_gonderim": 0.0, "gun": "", "gun_sayi": 0, "bekleyen": False}
+_durum = {"dogrulandi": False, "acilis": "", "son_basari": "", "son_hata": "", "son_gonderim": 0.0, "gun": "", "gun_sayi": 0, "bekleyen": False}
 _kilit = threading.Lock()
 _zamanlayici: threading.Timer | None = None
 
@@ -88,7 +88,7 @@ def anahtar_uret() -> str:
 def durum_ozeti() -> dict:
     c = yapilandirma()
     return {"etkin": bool(c), "depo": c["depo"] if c else "", "son_basari": _durum["son_basari"],
-            "son_hata": _durum["son_hata"], "bekleyen": _durum["bekleyen"]}
+            "son_hata": _durum["son_hata"], "bekleyen": _durum["bekleyen"], "dogrulandi": _durum["dogrulandi"]}
 
 
 # ------------------------------------------------------------------ şifreleme
@@ -128,13 +128,39 @@ def _temizle(metin: str, c: dict | None) -> str:
     return metin[:200]
 
 
+def _dolu_mu(sayilar: dict) -> bool:
+    """Bildirim, önleyici çalışma veya yönetim günlüğü kaydı varsa veritabanı 'dolu' sayılır (ayarlar ve günlük de korunur)."""
+    return bool(sayilar["bildirim"] or sayilar["onleyici"] or sayilar["denetim"])
+
+
+def _depoyu_dogrula(c: dict) -> None:
+    """Açılış kontrolü başarısızsa (ağ/GitHub hatası) yazmadan önce yedeğe erişimi doğrular; erişilemezse YAZMAZ.
+
+    Böylece geçici bir hatadan sonra boş/yeni veritabanı depodaki iyi yedeğin üzerine yazılmaz.
+    """
+    if _durum["dogrulandi"]:
+        return
+    try:
+        veri = indir(c)
+    except Exception as exc:
+        raise RuntimeError("Yedek deposuna erişilemedi; mevcut yedeğin üzerine yazılmadı (koruma). "
+                           + _temizle(f"{type(exc).__name__}: {exc}", c)) from None
+    sayilar = db.veri_sayilari()
+    if veri and not (sayilar["bildirim"] or sayilar["onleyici"]):     # yalnızca birkaç günlük satırı var: yedeği geri yükle
+        db.veritabani_yedegini_yukle(veri)
+        db.denetim_ekle("(sistem)", "Uzak yedekten otomatik geri yükleme", f"{len(veri) // 1024} KB (gecikmeli)")
+        _durum["acilis"] = "Açılışta depoya erişilemediği için yedek sonradan geri yüklendi."
+    _durum["dogrulandi"] = True
+
+
 def yukle(c: dict | None = None) -> str:
     """Şifreli yedeği depoya yazar. Başarıda kısa bir bilgi, hatada RuntimeError döner."""
     c = c or yapilandirma()
     if not c:
         raise RuntimeError("Uzak yedek yapılandırılmamış.")
-    if db.veritabani_durumunu_kontrol_et()["bildirim"] == 0:
+    if not _dolu_mu(db.veri_sayilari()):
         return "Veritabanı boş olduğu için yedeğin üzerine yazılmadı (koruma)."
+    _depoyu_dogrula(c)      # açılışta depoya erişilemediyse, mevcut yedeğin üzerine yazmadan önce bir kez daha dener
     sifreli = sifrele(db.veritabani_yedegi_uret(), c["anahtar"])
     url = _url(c)
     durum, govde = _http("GET", f"{url}?ref={urllib.parse.quote(c['dal'])}", c["github_token"])
@@ -244,14 +270,17 @@ def gonder_zamanla() -> None:
 
 
 def acilista_geri_yukle() -> str:
-    """Veritabanı boşsa ve depoda yedek varsa geri yükler. Dönüş: durum metni (boş = bir şey yapılmadı)."""
+    """Veritabanı tamamen boşsa (site yeniden başladıysa) ve depoda yedek varsa geri yükler.
+    Dönüş: durum metni (boş = bir şey yapılmadı). Depoya erişilemezse ileride yedek yazılmaz (bkz. _depoyu_dogrula)."""
     c = yapilandirma()
     if not c:
         return ""
     try:
-        if db.veritabani_durumunu_kontrol_et()["bildirim"] > 0:
+        if _dolu_mu(db.veri_sayilari()):
+            _durum["dogrulandi"] = True      # çalışan veritabanı zaten dolu: geri yüklemeye gerek yok
             return ""
         veri = indir(c)
+        _durum["dogrulandi"] = True          # depoya erişildi (yedek yoksa da güvenlidir)
         if not veri:
             return ""
         db.veritabani_yedegini_yukle(veri)
@@ -259,5 +288,6 @@ def acilista_geri_yukle() -> str:
         _durum["acilis"] = "Veritabanı boştu; son uzak yedekten geri yüklendi."
         return _durum["acilis"]
     except Exception as exc:
+        _durum["dogrulandi"] = False
         _durum["son_hata"] = _temizle(f"{type(exc).__name__}: {exc}", c)
         return ""

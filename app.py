@@ -53,7 +53,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.21.0"
+APP_SURUMU = "3.21.1"
 ss = st.session_state
 
 
@@ -1764,6 +1764,8 @@ def sayfa_kurucu_paneli() -> None:
             st.warning("Tanımlı değil. Site yeniden başlarsa kayıtlar silinebilir; bu yüzden düzenli olarak yedek indirin.")
         else:
             st.write(f"{_tr('Depo:')} `{uy['depo']}` · " + (f"{_tr('son başarılı yedek:')} {uy['son_basari']}" if uy["son_basari"] else _tr("bu çalışmada henüz yedek yazılmadı")))
+            if not uy["dogrulandi"]:
+                st.warning(_tr("Açılışta yedek deposuna erişilemedi veya henüz doğrulanamadı. İyi yedeğin üzerine yazmamak için erişim doğrulanana kadar yedek yazılmaz. Bir sonraki değişiklikte erişim otomatik yeniden denenir."))
             if uy["bekleyen"]:
                 st.caption("Değişiklik var; yedek birkaç dakika içinde yazılacak.")
             if uy["son_hata"]:

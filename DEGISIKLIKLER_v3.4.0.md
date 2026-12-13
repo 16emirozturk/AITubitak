@@ -152,3 +152,8 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Yönetici/öğretmen izleme artık **önleyici çalışma kayıtlarını** (başlık, sorumlu, birim, açıklama) da kapsar. Yerel sezgi (ücretsiz, anında) anlamsız harf yığınlarını (klavye vuruşu, "Hdshhaa", "Fjcjcjcj") yakalar; kayıt kırmızı uyarı olarak Öğretmen hesapları sayfasında ve Kurucu panelinin üstünde görünür. Anlamsız **inceleme notları** da yakalanır.
 - Yapay zekâ taraması notlara ek olarak bu çalışma kayıtlarını da (maskelenmiş) değerlendirir; yönerge anlamsız/deneme metnini de uygunsuz sayar. Öğrenci bildirim metinleri yine gönderilmez.
 - Sınırlar: sezgi Türkçe için ayarlıdır; 5+ ardışık ünsüzlü yabancı kelimeler (ör. "Strengths") yanlış alarm verebilir. Kayıtlar silinmez, yalnızca Kurucu'ya uyarı çıkar.
+
+## v3.21.1
+- **Uzak yedek kapsamı genişledi.** Önceki sürümlerde yedek yalnızca en az 1 *bildirim* varsa yazılıyordu; bildirim yokken önleyici çalışma kayıtları, ayarlar (askıya alma, duyuru, bakım modu), yönetim günlüğü ve mühür durumu site yeniden başlayınca kayboluyordu. Artık bildirim, önleyici çalışma **veya** yönetim günlüğü kaydı varsa veritabanı yedeklenir; tamamen boş veritabanı yine yedeğin üzerine yazılmaz.
+- **Açılışta GitHub'a erişilemezse** (geçici ağ/GitHub hatası) mevcut iyi yedeğin üzerine yazılmaz: erişim doğrulanana kadar yedek yazılmaz, doğrulanınca yedek gecikmeli geri yüklenir. Kurucu panelinde uyarı çıkar.
+- Hâlâ: yedek en sık 3 dakikada bir yazılır (son 3 dakikalık değişiklik çökmede kaybolabilir); gerçek GitHub ile yeniden başlatma testi yapılmadı, sahte API ile test edildi.
