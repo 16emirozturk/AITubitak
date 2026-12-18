@@ -1,14 +1,10 @@
 """v3.24: uygulamada okula özgü ad, logo veya iletişim bilgisi kalmamalı."""
 from __future__ import annotations
 
-import io
 import re
 from pathlib import Path
 
-import pytest
-
 import ek_sayfalar
-import onam_formu as o
 
 KOK = Path(__file__).resolve().parent.parent
 YASAK = re.compile(r"boz[uü]y[uü]k|fen lises|science high|بوزويوك", re.IGNORECASE)
@@ -33,11 +29,3 @@ def test_logo_dosyasi_yok():
 def test_kvkk_veri_sorumlusu_ve_iletisim_bos():
     metin, _ = ek_sayfalar.aydinlatma_metni()
     assert "**Veri sorumlusu:** \n" in metin and "**İletişim:** \n" in metin
-
-
-@pytest.mark.parametrize("dil", ["Türkçe", "English"])
-def test_onam_pdf_okul_adi_icermez(dil):
-    pypdf = pytest.importorskip("pypdf")
-    pdf = o.onam_formu_pdf(o.YAS_KUCUK, dil)
-    t = " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
-    assert not YASAK.search(t)

@@ -271,8 +271,12 @@ def _islem(conn, takip_no, islem, ayrinti="", aktor="", zaman=None):
 
 
 def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
-                  anonim, ad="", soyad="", sinif="", demo=True, devam_durumu="", acil_destek="") -> dict:
-    """Bildirimi kaydeder. Dönüş: {takip_no, analiz, maskelenen, oneri}."""
+                  anonim, ad="", soyad="", sinif="", demo=True, devam_durumu="", acil_destek="",
+                  ekler: list[dict] | None = None) -> dict:
+    """Bildirimi kaydeder. Dönüş: {takip_no, analiz, maskelenen, oneri}.
+
+    ekler: ekler.resimleri_isle / baglantilari_ayikla çıktısı (doğrulanmış). Bildirimle aynı işlemde yazılır."""
+    ekler = list(ekler or [])
     analiz = ht.analiz_et(aciklama)
     devam_durumu = devam_durumu if devam_durumu in onc.EVET_HAYIR else ""
     acil_destek = acil_destek if acil_destek in onc.EVET_HAYIR else ""
@@ -327,6 +331,14 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
                 if rs.spam:
                     _islem(conn, takip_no, "Karantinaya alındı (otomatik)", rs.spam_nedeni, analiz_etiketi, zaman)
                 _islem(conn, takip_no, "Öncelik önerisi hesaplandı", oneri.seviye, "Kural tabanlı öneri", zaman)
+                if ekler:
+                    conn.executemany(
+                        "INSERT INTO bildirim_ekleri (takip_no, zaman, tur, mime, veri, url, boyut) VALUES (?,?,?,?,?,?,?)",
+                        [(takip_no, zaman, e["tur"], e.get("mime", ""), e.get("veri"), e.get("url", ""), int(e.get("boyut", 0)))
+                         for e in ekler])
+                    n_resim = sum(1 for e in ekler if e["tur"] == "resim")
+                    _islem(conn, takip_no, "Ek eklendi", f"{n_resim} resim, {len(ekler) - n_resim} bağlantı",
+                           "Bildirim formu", zaman)
             if arka_plan:
                 t = threading.Thread(target=ai_guncelle, daemon=True, name=f"ai-{takip_no}",
                                      args=(takip_no, ai_cfg, maskeli_metin, olay_turu, tekrar_durumu, devam_durumu, acil_destek))
@@ -876,6 +888,13 @@ def anonim_hazirla() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS ek_kilit ("
                      "takip_no TEXT PRIMARY KEY REFERENCES bildirimler(takip_no), son_epoch REAL NOT NULL)")
         conn.execute("CREATE INDEX IF NOT EXISTS ix_ek_takip ON ek_bilgiler(takip_no)")
+        # v3.25: isteğe bağlı resim/bağlantı ekleri (resimler üst verisi temizlenmiş JPEG olarak saklanır)
+        conn.execute("CREATE TABLE IF NOT EXISTS bildirim_ekleri ("
+                     "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                     "takip_no TEXT NOT NULL REFERENCES bildirimler(takip_no), "
+                     "zaman TEXT NOT NULL, tur TEXT NOT NULL, mime TEXT NOT NULL DEFAULT '', "
+                     "veri BLOB, url TEXT NOT NULL DEFAULT '', boyut INTEGER NOT NULL DEFAULT 0)")
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_bildirim_ekleri_takip ON bildirim_ekleri(takip_no)")
         conn.execute("CREATE TABLE IF NOT EXISTS sistem_ayar ("
                      "anahtar TEXT PRIMARY KEY, deger TEXT NOT NULL, guncelleme TEXT NOT NULL)")
 
@@ -889,7 +908,7 @@ def anonim_kota_dolu_mu(jeton: str) -> bool:
 
 
 def anonim_bildirim_ekle(jeton: str, *, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama, demo=True,
-                         devam_durumu="", acil_destek="") -> dict:
+                         devam_durumu="", acil_destek="", ekler: list[dict] | None = None) -> dict:
     """Günlük hakkı atomik olarak ayırır, sonra bildirimi tam anonim kaydeder."""
     ozet, bugun = _jeton_ozeti(jeton), _bugun()
     with baglanti() as conn:
@@ -900,7 +919,7 @@ def anonim_bildirim_ekle(jeton: str, *, olay_turu, ortam, zaman_bilgisi, tekrar_
     try:
         return bildirim_ekle(olay_turu=olay_turu, ortam=ortam, zaman_bilgisi=zaman_bilgisi,
                              tekrar_durumu=tekrar_durumu, aciklama=aciklama, anonim=True, demo=demo,
-                             devam_durumu=devam_durumu, acil_destek=acil_destek)
+                             devam_durumu=devam_durumu, acil_destek=acil_destek, ekler=ekler)
     except BaseException:
         with baglanti() as conn:  # kayıt oluşmadıysa hak geri verilir
             conn.execute("DELETE FROM anonim_cihaz WHERE token_ozeti = ? AND gun = ?", (ozet, bugun))
@@ -995,6 +1014,17 @@ def ek_bilgi_ekle(girdi: str, metin: str) -> dict:
                    f"{r['oncelik_onerisi'] or '—'} → {yeni_oneri.seviye}", "Kural tabanlı öneri", zaman)
     return {"adet": adet + 1, "kalan_hak": MAKS_EK_SAYISI - adet - 1, "oncelik": analiz.oncelik,
             "maskelenen": maskelenen}
+
+
+def bildirim_eklerini_getir(takip_no: str) -> list[dict]:
+    """Bildirimin resim ve bağlantı ekleri (yalnızca yetkili inceleme ekranı için)."""
+    with baglanti() as conn:
+        try:
+            return [dict(r) for r in conn.execute(
+                "SELECT id, zaman, tur, mime, veri, url, boyut FROM bildirim_ekleri WHERE takip_no = ? ORDER BY id",
+                (takip_no,))]
+        except sqlite3.OperationalError:
+            return []
 
 
 def ek_bilgileri_getir(takip_no: str) -> list[dict]:

@@ -52,7 +52,7 @@ Geliştirici testleri için `py -m pip install -r requirements-dev.txt` ve `pyte
 | `mimari_metinleri.py` | Gizlilik ve güvenlik mimarisi sayfasının TR/EN metinleri |
 | `degerlendirme.py` | Sentetik etiketli küme + precision/recall/F1 |
 | `stil.py` | CSS (harici yazı tipi/CDN yok) |
-| `ek_sayfalar.py` | Destek rehberi, trend/ortam analizi, gizlilik ve KVKK paneli (onam akışı simülasyonu) |
+| `ek_sayfalar.py` | Destek rehberi, trend/ortam analizi, gizlilik ve KVKK paneli |
 | `i18n.py` | 7 dil için merkezi çeviri altyapısı, temel arayüz sözlüğü, tarih-saat biçimi ve RTL yön bilgisi |
 | `testler/` | Birim testleri |
 
@@ -108,7 +108,7 @@ kota mümkün değildir). Streamlit Cloud'da yerel SQLite dosyası kalıcı depo
 - Gradyanlı karşılama alanı ve satır içi SVG illüstrasyon/ikon rozetleri (harici resim, CDN, yazı tipi yok).
 - Acil hatlar: 112, 183, 444 0 632 (MEBİM). Yayından önce resmî kaynaklardan yeniden doğrulayın.
 - Yeni sayfalar: **Destek rehberi** (herkese açık), **Trend ve ortam** (yönetici; küçük hücre bastırmalı),
-  **Gizlilik ve KVKK** (aydınlatma taslağı, veri envanteri, saklama politikası, onam akışı simülasyonu).
+  **Gizlilik ve KVKK** (aydınlatma taslağı, veri envanteri, saklama politikası).
 - Güvenlik düzeltmeleri: kullanıcı metni artık Markdown olarak yorumlanmaz (görsel/bağlantı enjeksiyonu önlenir);
   günlük kota denetimi salt okunurdur; süreye bağlı kayıt silme devre dışıdır.
 
@@ -132,7 +132,7 @@ Not: Eski veritabanında daha önce saat başına yuvarlanmış zaman damgaları
 ## Çok dilli arayüz desteği
 
 - Kenar çubuğundan Türkçe, English, Deutsch, Français, Español, العربية veya Azərbaycan dili seçilebilir.
-- Menü, bildirim formu ve seçenekleri, yönetici inceleme ekranları, istatistikler, trend/ortam analizi, Etki Merkezi, destek rehberi, güvenli kullanım, gizlilik/KVKK ve onam simülasyonu için yerelleştirme kataloğu kullanılır.
+- Menü, bildirim formu ve seçenekleri, yönetici inceleme ekranları, istatistikler, trend/ortam analizi, Etki Merkezi, destek rehberi, güvenli kullanım, gizlilik/KVKK için yerelleştirme kataloğu kullanılır.
 - Kullanıcıların yazdığı bildirim açıklamaları, yönetici notları ve Etki Merkezi çalışma başlığı/açıklaması/sorumlu kişi alanları otomatik çevrilmez; özgün metinleri korunur.
 - Proje adı (**Güvenli Okul**) çevrilmez; uygulamada belirli bir okula ait ad, logo veya iletişim bilgisi yer almaz. Arapça arayüz RTL yönünü, takip kodları ise LTR yönünü kullanır.
 - Bilinen arayüz anahtarında hedef dil çevirisi henüz yoksa Türkçe metin sızdırmak yerine İngilizce karşılık gösterilir. Katalogda bulunmayan serbest metin olduğu gibi bırakılır; otomatik makine çevirisi yapılmaz.
@@ -146,11 +146,11 @@ Not: Eski veritabanında daha önce saat başına yuvarlanmış zaman damgaları
 - Tarih/saat gösterimleri dil bazında biçimlendirilir; veritabanındaki zaman damgaları değiştirilmez.
 - Serbest kullanıcı açıklamaları, yönetici notları ve okul/proje adları otomatik çevrilmez.
 
-**Çeviri kapsamı ve doğrulama:** Bu sürümde beş ek dilin katalogları ana sayfa ile sınırlı kalmayacak şekilde genişletilmiştir. Destek rehberi, trend/ortam, yönetici inceleme, Etki Merkezi, güvenli kullanım, araştırma, gizlilik/KVKK bildirimi ve onam formu metinleri de kapsama alınmıştır. Otomatik testler çeviri anahtarlarının doluluğunu, önemli ekran metinlerini ve serbest kullanıcı metinlerinin değiştirilmemesini denetler. Bu kontroller profesyonel ana dili redaksiyonunun yerine geçmez; özellikle hukuki ve öğrenci destek metinleri gerçek kullanım öncesinde yetkili kişilerce gözden geçirilmelidir.
+**Çeviri kapsamı ve doğrulama:** Bu sürümde beş ek dilin katalogları ana sayfa ile sınırlı kalmayacak şekilde genişletilmiştir. Destek rehberi, trend/ortam, yönetici inceleme, Etki Merkezi, güvenli kullanım, araştırma, gizlilik/KVKK bildirimi metinleri de kapsama alınmıştır. Otomatik testler çeviri anahtarlarının doluluğunu, önemli ekran metinlerini ve serbest kullanıcı metinlerinin değiştirilmemesini denetler. Bu kontroller profesyonel ana dili redaksiyonunun yerine geçmez; özellikle hukuki ve öğrenci destek metinleri gerçek kullanım öncesinde yetkili kişilerce gözden geçirilmelidir.
 
 ### Çok dilli doğrulama
 - Olay türü, ortam, zaman, tekrar sıklığı, birim, durum ve öncelik seçenekleri beş ek dilde kontrol edilir.
-- Takip kodu, ek bilgi, günlük sınır, yönetici oturumu, inceleme, trend, Etki Merkezi, gizlilik ve onam akışı için çeviri testleri bulunur.
+- Takip kodu, ek bilgi, günlük sınır, yönetici oturumu, inceleme, trend, Etki Merkezi, gizlilik için çeviri testleri bulunur.
 - Kullanıcı tarafından yazılan açıklama ve notlar otomatik çevrilmez.
 - Son kontrol: `python -m unittest discover -s testler -v`.
 

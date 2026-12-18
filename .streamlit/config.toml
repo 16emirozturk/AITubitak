@@ -11,3 +11,12 @@ gatherUsageStats = false
 
 [server]
 enableXsrfProtection = true
+# Resim ekleri en çok 5 MB (uygulama ayrıca dosya başına denetler)
+maxUploadSize = 5
+
+# v3.25: Koyu tema (Streamlit menüsünden "Dark" seçilince) uygulamanın lacivert renkleriyle uyumlu olsun.
+[theme.dark]
+backgroundColor = "#0d1625"
+secondaryBackgroundColor = "#17263d"
+textColor = "#e4ebf4"
+borderColor = "#2b3c53"

@@ -33,6 +33,7 @@ import yonetici_izleme
 import sifreli_yedek
 import uzak_yedek
 import deneme_verisi
+import ekler as ek_mod
 import rapor_modern
 import risk_analizi as risk
 import stil
@@ -54,7 +55,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.24.0"
+APP_SURUMU = "3.25.0"
 ss = st.session_state
 
 
@@ -322,6 +323,43 @@ def pill(metin: str, sinif: str) -> str:
     return f"<span class='pill {sinif}'>{html.escape(metin)}</span>"
 
 
+
+def _yukleyici_metinlerini_cevir() -> None:
+    """Streamlit'in dosya yükleyicisindeki sabit İngilizce yazıları ("Upload", "5MB per file …") seçili dile çevirir.
+    Streamlit bu metinler için dil ayarı sunmadığından yalnızca görünüm (CSS) değiştirilir."""
+    dugme = json.dumps(_tr("Resim seç"), ensure_ascii=False)
+    bilgi = json.dumps(_tr("Dosya başına en çok 5 MB · PNG, JPEG, WEBP"), ensure_ascii=False)
+    st.markdown(
+        "<style>"
+        "[data-testid='stFileUploaderDropzone'] button [data-testid='stMarkdownContainer'] p{font-size:0 !important}"
+        f"[data-testid='stFileUploaderDropzone'] button [data-testid='stMarkdownContainer'] p::after{{content:{dugme};font-size:.95rem}}"
+        "[data-testid='stFileUploaderDropzoneInstructions'] span{font-size:0 !important}"
+        f"[data-testid='stFileUploaderDropzoneInstructions'] span::after{{content:{bilgi};font-size:.85rem}}"
+        "</style>",
+        unsafe_allow_html=True,
+    )
+
+def _bildirim_eklerini_goster(takip_no: str) -> None:
+    """Yetkili inceleme ekranı: resimler (üst verisi temizlenmiş) ve bağlantılar (tıklanamaz düz metin)."""
+    ekler = db.bildirim_eklerini_getir(takip_no)
+    if not ekler:
+        return
+    resimler = [e for e in ekler if e["tur"] == "resim" and e["veri"]]
+    baglantilar = [e for e in ekler if e["tur"] == "baglanti" and e["url"]]
+    if resimler:
+        st.markdown(f"**{_tr('Eklenen resimler')} ({len(resimler)})**")
+        sutunlar = st.columns(min(3, len(resimler)))
+        for i, e in enumerate(resimler):
+            with sutunlar[i % len(sutunlar)]:
+                st.image(e["veri"], width="stretch")
+                st.caption(f"{e['boyut'] // 1024} KB · {_tr('Konum gibi üst veriler silindi.')}")
+    if baglantilar:
+        st.markdown(f"**{_tr('Eklenen bağlantılar')} ({len(baglantilar)})**")
+        for e in baglantilar:
+            st.code(e["url"], language=None, wrap_lines=True)
+        st.caption("Bağlantılar güvenlik için tıklanamaz. Açmadan önce adresi kontrol edin; bilinmeyen sitelere giriş bilgisi girmeyin.")
+
+
 def guvenli_metin(metin: str) -> None:
     """Kullanıcı kaynaklı metni Markdown/HTML olarak yorumlamadan gösterir (görsel/bağlantı enjeksiyonunu önler)."""
     # Report descriptions and reviewer notes are user-authored data. Bypass the
@@ -561,6 +599,14 @@ def sayfa_yeni_bildirim() -> None:
                                     "Acil tehlikede uygulamayı beklemeden 112'yi ara veya bir yetişkine haber ver.")
         aciklama = st.text_area("Olayı kendi cümlelerinle anlat", max_chars=3000, height=150, key=f"aciklama_{no}",
                                 placeholder="Ne oldu, nerede ve ne zaman oldu? Ad, telefon gibi bilgileri yazma.")
+        _yukleyici_metinlerini_cevir()
+        resimler = st.file_uploader("Resim ekle (isteğe bağlı)", type=list(ek_mod.IZINLI_UZANTILAR),
+                                    accept_multiple_files=True, key=f"resim_{no}",
+                                    help="En çok 3 resim, her biri en çok 5 MB (PNG, JPEG, WEBP). Konum gibi gizli bilgiler otomatik silinir.")
+        baglanti_metni = st.text_area("Bağlantı ekle (isteğe bağlı)", max_chars=1600, height=80, key=f"baglanti_{no}",
+                                      placeholder="https://... (her satıra bir bağlantı, en çok 3)")
+        st.caption("Ekran görüntüsünde kendi adın veya profil fotoğrafın görünüyorsa kimliğin anlaşılabilir. "
+                   "Resimler ve bağlantılar yalnızca yetkili kişilerce görülür.")
         onay = st.checkbox(
             "Gerçek kişisel bilgi içermeyen örnek bir açıklama girdiğimi onaylıyorum." if DEMO_MODU
             else "Bilgilendirme metnini okudum; verdiğim bilgilerin bildirim sürecinde işlenmesini kabul ediyorum.",
@@ -579,6 +625,11 @@ def sayfa_yeni_bildirim() -> None:
     elif not onay:
         st.error("Lütfen onay kutusunu işaretle.")
     else:
+        try:
+            ek_listesi = ek_mod.resimleri_isle(resimler) + ek_mod.baglantilari_ayikla(baglanti_metni)
+        except ek_mod.EkHata as e:
+            st.error(_tr(str(e)))
+            return
         izin, bekle = hiz_siniri("gonderim_zamanlari", FORM_PENCERE_SN, FORM_PENCERE_MAKS)
         if not izin:
             st.error(f"Kısa sürede çok fazla bildirim gönderildi. Lütfen yaklaşık {bekle} saniye sonra tekrar dene.")
@@ -586,7 +637,7 @@ def sayfa_yeni_bildirim() -> None:
         try:
             sonuc = db.anonim_bildirim_ekle(jeton, olay_turu=olay_turu, ortam=ortam, zaman_bilgisi=zaman_bilgisi,
                                             tekrar_durumu=tekrar, aciklama=aciklama.strip(), demo=DEMO_MODU,
-                                            devam_durumu=devam, acil_destek=acil_destek)
+                                            devam_durumu=devam, acil_destek=acil_destek, ekler=ek_listesi)
         except db.AnonimHata as e:
             st.warning(e.mesaj)
             return
@@ -874,6 +925,7 @@ def _kayit_detayi(k: dict) -> None:
             with st.container(border=True):
                 st.caption(format_timestamp(e["zaman"], ss.get("dil", "Türkçe")))
                 guvenli_metin(e["metin"])
+    _bildirim_eklerini_goster(k["takip_no"])
     with st.expander("Otomatik sinyal ve değerlendirme notu", expanded=k["oncelik"] in ("Acil", "Yüksek")):
         st.write(f"**{_tr('Öncelik sinyali')}:** {_tr(k['oncelik'])}")
         kategori_goster = ", ".join(_tr(x) for x in (k["kategoriler"] or "").split(", ") if x)
@@ -2037,6 +2089,10 @@ def sayfa_ogretmen_hesaplari() -> None:
     st.caption("Parolalar Streamlit Secrets'ta yalnızca özet (hash) olarak tutulur. Buradan bir parola üretin veya kendi parolanızı yazın; "
                "çıkan 2 satırı Secrets'a ekleyip uygulamayı yeniden başlatın. Üretilen parola yalnızca bu ekranda bir kez görünür, "
                "kaydedilmez; öğretmene güvenli şekilde iletin.")
+    st.caption(f"{_tr('Tanımlı öğretmen hesabı')}: {len(OGRETMEN_HESAPLARI)} / {guvenlik.MAKS_OGRETMEN}")
+    if len(OGRETMEN_HESAPLARI) >= guvenlik.MAKS_OGRETMEN:
+        st.warning(_tr("Öğretmen hesabı sınırına ulaşıldı. Yeni hesap eklemek için önce Secrets'tan bir hesabı silin; "
+                       "fazladan eklenen hesaplar açılmaz."))
     with st.form("oh_parola_formu"):
         p_ad = st.text_input(_tr("Kullanıcı adı"), value=f"ogretmen{len(OGRETMEN_HESAPLARI) + 1}", key="oh_p_ad", max_chars=64)
         p_parola = st.text_input(_tr("Parola (boş bırakırsanız güçlü bir parola üretilir)"), type="password", key="oh_p_parola")
@@ -2389,6 +2445,8 @@ with st.sidebar:
                 setattr(_DG, _component, _cevirici(_sinif_yontemi, _component, True))
         st._guvenli_okul_originals = _originals
         st._guvenli_okul_i18n_wrapped = True
+    # Logo yeri: şimdilik bilerek boş bırakılır (okula özgü logo yok).
+    st.markdown("<div class='sb-logo' aria-hidden='true'><div class='sb-logo-yer'></div></div>", unsafe_allow_html=True)
     for baslik, ogeler in NAV:
         st.markdown(f"<div class='nav-title'>{_tr(baslik)}</div>", unsafe_allow_html=True)
         for ad, ikon in ogeler:

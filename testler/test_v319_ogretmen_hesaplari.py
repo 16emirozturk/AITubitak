@@ -195,3 +195,11 @@ def test_parola_ozeti_araci_gecersiz_ad_ve_kisa_parola(temiz_veritabani):
     at.text_input(key="oh_p_ad").input("ogretmen4"); at.text_input(key="oh_p_parola").input("kisa")
     [b for b in at.button if "Secrets satırlarını üret" in b.label][0].click(); at.run()
     assert any("en az 10" in e.value for e in at.error)
+
+
+def test_v325_en_cok_bes_ogretmen_hesabi():
+    assert guvenlik.MAKS_OGRETMEN == 5
+    tablo = {f"ogretmen{i}": {"password_hash": H_1} for i in range(1, 9)}
+    h, hata = guvenlik.ogretmen_hesaplarini_yukle({"hesaplar": {"ogretmenler": tablo}})
+    assert len(h) == 5 and set(h) == {f"ogretmen{i}" for i in range(1, 6)}
+    assert len(hata) == 3 and all("en çok 5" in x for x in hata)

@@ -12,8 +12,9 @@ ONAY_KELIMESI = "SIL"
 
 # kategori -> (açıklama, tablolar: ÇOCUK TABLOLAR ÖNCE; FK sırası korunur)
 KATEGORILER: dict[str, tuple[str, tuple[str, ...]]] = {
-    "bildirimler": ("Bildirimler ve bağlı kayıtlar (inceleme notları, işlem geçmişi, ek bilgiler)",
-                    ("inceleme_notlari", "islem_gecmisi", "ek_bilgiler", "ek_kilit", "anonim_cihaz", "bildirimler")),
+    "bildirimler": ("Bildirimler ve bağlı kayıtlar (inceleme notları, işlem geçmişi, ek bilgiler, resim ve bağlantılar)",
+                    ("bildirim_ekleri", "inceleme_notlari", "islem_gecmisi", "ek_bilgiler", "ek_kilit", "anonim_cihaz",
+                     "bildirimler")),
     "onleyici": ("Önleyici çalışma kayıtları ve geçmişi", ("onleyici_calisma_gecmisi", "onleyici_calismalar")),
     "giris": ("Giriş deneme kayıtları", ("giris_denemeleri",)),
 }

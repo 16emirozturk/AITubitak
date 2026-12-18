@@ -286,7 +286,7 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
 
 
 _OGRETMEN_AD = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
-MAKS_OGRETMEN = 100
+MAKS_OGRETMEN = 5   # v3.25: en çok 5 öğretmen hesabı
 
 
 def ogretmen_hesaplarini_yukle(secret_ayarlari, yasakli: set[str] | None = None) -> tuple[dict[str, dict[str, str]], list[str]]:
@@ -304,7 +304,7 @@ def ogretmen_hesaplarini_yukle(secret_ayarlari, yasakli: set[str] | None = None)
         return {}, ["[hesaplar.ogretmenler] geçerli bir TOML tablosu olmalıdır."]
     sonuc: dict[str, dict[str, str]] = {}
     hatalar: list[str] = []
-    for anahtar, ayar in list(tablo.items())[:MAKS_OGRETMEN + 20]:
+    for anahtar, ayar in list(tablo.items()):
         if not hasattr(ayar, "get"):
             hatalar.append(f"[hesaplar.ogretmenler.{anahtar}] geçerli bir alt tablo olmalıdır.")
             continue

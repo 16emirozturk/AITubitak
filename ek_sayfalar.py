@@ -172,7 +172,7 @@ def trend() -> None:
                    f"{o['gizlenen_kayit']} · {_tr('Eşik (k)')}: {int(k)}")
 
 
-# ================================================ E) GİZLİLİK, KVKK VE ONAM PANELİ
+# ================================================ E) GİZLİLİK VE KVKK PANELİ
 _AYDINLATMA_SABLON = """\
 **Veri sorumlusu:** {sorumlu}
 
@@ -180,6 +180,8 @@ _AYDINLATMA_SABLON = """\
 
 **İşlenen veriler:** Bildirim formunda yazdığınız olay bilgisi (tür, ortam, zaman, açıklama). Ad, soyad, sınıf,
 telefon istenmez. Açıklamadaki telefon, T.C. kimlik no, e-posta ve IBAN otomatik maskelenir.
+
+**Ekler:** Bildirime isteğe bağlı resim ve bağlantı eklenebilir. Resimlerdeki konum gibi gizli bilgiler (EXIF) otomatik silinir; resimler ve bağlantılar yalnızca yetkili kişilerce görülür ve yapay zekâ servisine gönderilmez.
 
 **Amaç:** Akran zorbalığı bildirimlerinin yetkili kişilerce incelenmesi ve öğrencinin korunması. Veriler başka
 amaçla kullanılmaz. Otomatik sinyal yalnızca inceleme sırasına yardımcıdır; hiçbir karar otomatik verilmez.
@@ -231,6 +233,8 @@ ENVANTER = (
      "Serbest metin; üçüncü kişilerin adı geçebilir, maskeleme adları yakalamaz."),
     ("Olay türü, ortam, zaman, tekrar", "İstatistik ve önceliklendirme", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez",
      "Seçmeli alanlar."),
+    ("Resim ve bağlantı ekleri (isteğe bağlı)", "Bildirimi incelemek", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez",
+     "Resim üst verisi (EXIF) silinir; yapay zekâya gönderilmez."),
     ("Takip kodu", "Durum sorgulama, ek bilgi", "Bildirim gönderildiğinde", "Kayıtla birlikte",
      "Rastgele; kimlikle ilişkisiz."),
     ("Cihaz jetonu özeti (SHA-256)", "Günlük bildirim hakkı", "Bildirim gönderildiğinde", "Otomatik süreli silme yok",
@@ -245,75 +249,6 @@ ENVANTER = (
     ("Ad, soyad, sınıf (yalnızca eski kayıtlar)", "—", "Formda artık istenmiyor", "Eski kayıtlarla birlikte",
      "Eski kimlikli kayıtlar varsa erişim kısıtlanmalı ve yetkili kişilerce gözden geçirilmelidir."),
 )
-
-ONAM_TASLAK = """\
-GÖNÜLLÜ KATILIM VE VELİ ONAM FORMU (TASLAK)
-
-Proje: Güvenli Okul — Akran Zorbalığı Bildirim ve Takip Platformu
-Okul: [OKUL ADI]   Danışman öğretmen: [AD SOYAD]
-
-1. Amaç: Bildirim sisteminin kullanılabilirliğini ve kural tabanlı sinyalin başarımını değerlendirmek.
-2. Katılım gönüllüdür; istediğiniz zaman, gerekçe göstermeden ayrılabilirsiniz.
-3. Toplanan veri: Formdaki olay bilgisi (ad, soyad, telefon toplanmaz). Gerçek kişileri tanıtan bilgi yazmayınız.
-4. Saklama: [SÜRE]. Veriler yalnızca araştırma ekibi ve yetkili okul personelince görülür.
-5. Riskler: Zorbalık konusu bazı öğrencileri üzebilir; bu durumda rehberlik servisine başvurabilirsiniz.
-
-Öğrenci: Bilgilendirildim, gönüllü katılıyorum.        Tarih: ____  İmza: ________
-Veli/Yasal temsilci: Bilgilendirildim, çocuğumun katılımına izin veriyorum.   Tarih: ____  İmza: ________
-"""
-
-
-def _onam_ileri() -> None:
-    ss["onam_adim"] = min(ss.get("onam_adim", 1) + 1, 4)
-
-
-def _onam_sifirla() -> None:
-    for k in ("onam_adim", "onam_yas", "onam_ogrenci", "onam_veli"):
-        ss.pop(k, None)
-
-
-def _onam_simulasyonu() -> None:
-    st.info("SİMÜLASYON: Bu akış gerçek onam toplamaz, hiçbir veri kaydetmez ve kimseyle iletişime geçmez. "
-            "Araştırmada onam, okulun resmî kanallarıyla yazılı olarak alınmalıdır.")
-    adim = ss.setdefault("onam_adim", 1)
-    st.progress(adim / 4, text=f"Adım {adim}/4")
-    if adim == 1:
-        ss.setdefault("onam_yas", "18 yaşından küçük")
-        st.radio("Katılımcının yaş grubu", ["18 yaşından küçük", "18 yaş ve üzeri"], key="onam_yas")
-        st.caption("18 yaşından küçüklerde gönüllü katılımın yanında veli/yasal temsilcinin bilgilendirilmesi ve izni gerekir.")
-        st.button("İleri", on_click=_onam_ileri, key="onam_i1", type="primary")
-    elif adim == 2:
-        st.markdown("**Katılımcı bilgilendirmesi:** amaç, gönüllülük, toplanan veri (ad/telefon yok), saklama süresi, "
-                    "ayrılma hakkı ve rehberlik desteği.")
-        ok = st.checkbox("Bilgilendirmeyi okudum, gönüllü katılıyorum (simülasyon).", key="onam_ogrenci")
-        st.button("İleri", on_click=_onam_ileri, key="onam_i2", type="primary", disabled=not ok)
-    elif adim == 3:
-        if ss.get("onam_yas") == "18 yaşından küçük":
-            st.markdown("**Veli/yasal temsilci bilgilendirmesi ve izni.** Gerçek sistemde bu adım, okulun resmî "
-                        "iletişim kanalıyla ve yazılı olarak yürütülür; bu uygulama veli iletişim bilgisi toplamaz.")
-            ok = st.checkbox("Veli/yasal temsilci izin verdi (simülasyon).", key="onam_veli")
-        else:
-            st.markdown("18 yaş ve üzeri katılımcı için veli izni gerekmez; kendi gönüllü onamı yeterlidir.")
-            ok = True
-        st.button("İleri", on_click=_onam_ileri, key="onam_i3", type="primary", disabled=not ok)
-    else:
-        st.success("Simülasyon tamamlandı: katılım koşulları sağlandı.")
-        st.markdown("Bu aşamadan sonra katılımcı bildirim formunu kullanabilir. Katılımcıdan **ad, sınıf, telefon "
-                    "istenmez**; onay kaydı bu uygulamada tutulmaz, okulda yazılı saklanır.")
-        st.button("Baştan başla", on_click=_onam_sifirla, key="onam_reset")
-    import onam_formu
-    dil = ss.get("dil", "Türkçe")
-    st.markdown("**" + _tr("Onam formu (PDF)") + "**")
-    st.caption(_tr("Yazdırıp doldurulacak boş A4 form. Hiçbir veri toplamaz; köşeli parantezli alanları okul/danışman doldurur."))
-    yas = st.radio("Form türü", [onam_formu.YAS_KUCUK, onam_formu.YAS_BUYUK], key="onam_pdf_yas", horizontal=True)
-    try:
-        pdf = onam_formu.onam_formu_pdf(yas, dil)
-    except Exception as exc:                      # yazı tipi/kütüphane sorunu arayüzü bozmasın
-        st.error(f"{_tr('Onam formu PDF üretilemedi:')} {exc}")
-        return
-    st.download_button("Gönüllü katılım ve veli onam formu (PDF)", pdf, file_name=onam_formu.dosya_adi(onam_formu.dil_sec(dil), yas),
-                       mime="application/pdf", key="onam_pdf_indir")
-
 
 def mimari(ai: dict) -> None:
     """Gizlilik ve güvenlik mimarisi (herkese açık, yalnızca gerçekte uygulananlar)."""
@@ -340,7 +275,7 @@ except ImportError:
 def kvkk(yonetici: bool) -> None:
     _baslik("GİZLİLİK", "Gizlilik ve KVKK paneli",
             "Hangi verinin neden toplandığını ve saklama yaklaşımını açıklar. Metinler taslaktır.")
-    s1, s2, s3, s4 = st.tabs(["Aydınlatma metni", "Veri envanteri", "Saklama politikası", "Onam akışı (simülasyon)"])
+    s1, s2, s3 = st.tabs(["Aydınlatma metni", "Veri envanteri", "Saklama politikası"])
     with s1:
         _metin, _tamam = aydinlatma_metni()
         st.markdown(_metin)
@@ -365,5 +300,3 @@ def kvkk(yonetici: bool) -> None:
         st.markdown("- Otomatik veri temizliği ve süreye bağlı kayıt silme kapalıdır.\n- Yönetici ve öğretmen ekranlarında kayıt silme düğmesi yoktur.\n"
                     + _DENEME_SILME_MADDESI +
                     "- Verileri korumak için düzenli SQLite yedeği alınmalıdır.\n- Bu ayar, mevzuata uygun saklama-imha yükümlülüklerinin yerine geçmez.")
-    with s4:
-        _onam_simulasyonu()

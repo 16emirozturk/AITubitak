@@ -138,7 +138,7 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Sınırlar: tek Yönetici hesabı vardır (kişi başına ayrı hesap yok); uyarılar yalnızca panelde görünür (e-posta/telefon bildirimi yok); yapay zekâ taraması canlı Groq ile denenmedi, sahte yanıtla test edildi.
 
 ## v3.19.0
-- **Öğretmen hesapları** (Secrets): `[hesaplar.ogretmenler.ogretmen1]` + `password_hash` biçiminde en çok 100 hesap. Öğretmenler Yönetici girişinden KENDİ kullanıcı adı ve parolasıyla girer (Yönetici yetkisi); yönetim günlüğünde/işlemlerde kendi adları görünür. Geçersiz bir hesap diğerlerini etkilemez (atlanır, Kurucu sayfasında uyarı çıkar). Öğretmen Kurucu sayfalarına giremez.
+- **Öğretmen hesapları** (Secrets): `[hesaplar.ogretmenler.ogretmen1]` + `password_hash` biçiminde en çok 100 hesap (v3.25.0'dan itibaren en çok 5). Öğretmenler Yönetici girişinden KENDİ kullanıcı adı ve parolasıyla girer (Yönetici yetkisi); yönetim günlüğünde/işlemlerde kendi adları görünür. Geçersiz bir hesap diğerlerini etkilemez (atlanır, Kurucu sayfasında uyarı çıkar). Öğretmen Kurucu sayfalarına giremez.
 - Kurucu menüsünde **Öğretmen hesapları** sayfası: hesap tablosu (durum, son giriş, 24 saatlik işlem, uyarı sayısı), hesap bazlı faaliyet uyarıları (kurallar), yapay zekâ ile tek hesap/tüm hesap not taraması, **hesap bazlı askıya alma** ve parola özeti/Secrets satırı üretme aracı (üretilen parola kaydedilmez).
 - Ana Yönetici hesabı (`[hesaplar.yonetici]`) acil giriş olarak kalır; askıya alma anahtarı eskisi gibidir.
 - Askıya alınmış hesap, doğru parolayı girse bile giremez (parola doğrulandıktan sonra bildirilir; hesap varlığı sızmaz). Açık oturum bir sonraki işlemde düşer.
@@ -180,3 +180,14 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - **Onam formu PDF:** üst banttaki okul adı kaldırıldı; "Uygulama yeri" ve "Veri sorumlusu" doldurulacak boş alan.
 - **Modern PDF rapor:** kapak ve alt bilgideki okul adı kaldırıldı.
 - Test: test_v324_okul_bilgisi_yok.py (kaynak kodda, metinlerde ve PDF'lerde okul adı/logo kalmadığını denetler).
+
+## v3.25.0 (gerçek kullanıma hazırlık)
+- **Öğretmen hesabı sınırı 5:** `guvenlik.MAKS_OGRETMEN = 5`. Secrets'ta 5'ten fazla öğretmen hesabı varsa fazlası açılmaz ve hata listesinde görünür. Öğretmen hesapları sayfasında "Tanımlı öğretmen hesabı: n / 5" ve sınır uyarısı.
+- **Bildirime resim ve bağlantı ekleme (isteğe bağlı):** yeni `ekler.py`. En çok 3 resim (PNG/JPEG/WEBP, her biri en çok 5 MB) ve 3 bağlantı. Resim Pillow ile doğrulanır ve JPEG olarak yeniden kodlanır: konum, cihaz ve tarih gibi üst veriler (EXIF) silinir, en uzun kenar 1280 piksele indirilir, uzantısı değiştirilmiş dosya ve aşırı büyük çözünürlük reddedilir. Bağlantılar yalnızca http/https; kullanıcı adı/parola içeren ve boşluklu adresler reddedilir. Yeni tablo `bildirim_ekleri` (bildirimle aynı işlemde yazılır; mevcut veriye dokunmaz). Bildirim inceleme ekranında resimler gösterilir, bağlantılar tıklanamaz düz metin olarak gösterilir. Ekler yapay zekâya gönderilmez. KVKK metnine ve veri envanterine eklendi; "Deneme verilerini sil" aracı ekleri de kapsar. `.streamlit/config.toml`: `maxUploadSize = 5`. requirements.txt: `pillow`.
+- **Onam akışı kaldırıldı:** `onam_formu.py`, onam PDF'i ve Gizlilik ve KVKK sayfasındaki "Onam akışı" sekmesi silindi (onam süreci uygulama dışında yürütülüyor).
+- **Logo yeri:** kenar çubuğunda boş, yuvarlak bir logo alanı (şimdilik içi boş).
+- **Dil seçici:** kenar çubuğunda şeffaf görünen dil kutusu artık koyu zeminde okunur; açılan liste opak.
+- **Koyu tema:** Streamlit menüsünden "Dark" seçilince uygulama tümüyle koyu renklere geçer (kartlar, form, uyarılar, düğmeler, giriş alanları). `[theme.dark]` ayarı eklendi.
+- **Çeviriler tamamlandı:** Almanca, Fransızca, İspanyolca, Arapça ve Azerbaycancada İngilizceye düşen ~630 metin çevrildi (`i18n_v325.py`). Dosya yükleyicinin İngilizce yazıları ("Upload", "5MB per file") da seçili dilde gösterilir.
+- Testler: test_v325_ekler.py, test_v325_ceviri_tam.py (kullanılan her metnin 5 dilde karşılığı olmalı), öğretmen sınırı testi.
+- **Bilinen sınırlar:** Streamlit'in kendi menüsü (Settings, Rerun vb.) ve nadir görülen yükleme hata mesajları İngilizcedir. Çeviriler makine desteğiyle yazıldı; anadili konuşan biri tarafından okunmadı. Telefonda görsel test yapılmadı.

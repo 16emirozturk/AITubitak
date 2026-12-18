@@ -1,5 +1,7 @@
 """Arayüz stili. Harici yazı tipi/CDN çağrısı YOK (öğrenci IP'si üçüncü taraflara gitmez,
 çevrimdışı çalışır). Streamlit'in iç sınıf adlarına bağımlılık en aza indirilmiştir."""
+import inspect
+
 import streamlit as st
 
 CSS = """
@@ -140,8 +142,43 @@ div[data-testid="stMetric"] { box-shadow:0 1px 2px rgba(23,44,71,.05); }
 """
 
 
+# v3.25: Streamlit'in açık/koyu teması. Streamlit sayfaya tema bilgisini işaretlemediği için küçük bir betik
+# <body> arka plan rengine bakıp <html> öğesine "go-koyu" sınıfını ekler/kaldırır (tema değişince de izler).
+# Betik yalnızca renk okur; veri göndermez, harici istek yapmaz.
+_TEMA_BETIGI = """
+<script>
+(function () {
+  if (window.__goTemaIzleyici) return;
+  window.__goTemaIzleyici = true;
+  var d;
+  try { d = window.parent.document; } catch (e) { return; }
+  function parlaklik(renk) {
+    var m = (renk || "").match(/[0-9.]+/g);
+    if (!m || m.length < 3) return 1;
+    if (m.length >= 4 && parseFloat(m[3]) === 0) return 1;
+    return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255;
+  }
+  function kontrol() {
+    try {
+      var koyu = parlaklik(getComputedStyle(d.body).backgroundColor) < 0.45;
+      d.documentElement.classList.toggle("go-koyu", koyu);
+    } catch (e) {}
+  }
+  kontrol();
+  setInterval(kontrol, 700);
+})();
+</script>
+"""
+
+
 def uygula() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
+    with st.container(key="go_tema_algilayici"):
+        if "unsafe_allow_javascript" in inspect.signature(st.html).parameters:   # yeni Streamlit: iframe gerekmez
+            st.html(_TEMA_BETIGI, unsafe_allow_javascript=True)
+        else:                                                                  # eski Streamlit (1.50 vb.)
+            import streamlit.components.v1 as components
+            components.html(_TEMA_BETIGI, height=0)
 
 
 # Günlük özet / öncelik banner / küçük ekran uyarlamaları (mevcut tema korunur).
@@ -161,5 +198,63 @@ div[data-testid="stMetric"] { min-width:0; overflow-wrap:anywhere; }
   .soft-card { padding:.9rem; }
   .record-id { font-size:1rem; overflow-wrap:anywhere; }
 }
+</style>
+"""
+
+
+# ===== v3.25: boş logo yeri, kenar çubuğu dil seçici ve koyu tema =====
+CSS += """
+<style>
+.st-key-go_tema_algilayici { display:none !important; }
+.sb-logo { display:flex; justify-content:center; padding:.35rem 0 .55rem; }
+.sb-logo-yer { width:108px; height:108px; border-radius:50%; background:rgba(255,255,255,.05);
+  box-shadow:0 0 0 4px rgba(255,255,255,.07); }
+/* Kenar çubuğundaki dil seçici: koyu zeminde okunur (önceden beyaz kutuda açık yazı şeffaf görünüyordu) */
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[role="group"] { background:#1c3656 !important; border:1px solid #3a5d87 !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div:hover,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[role="group"]:hover { border-color:#6f9bd1 !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] div, [data-testid="stSidebar"] [data-baseweb="select"] span,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] input { color:#ffffff !important; -webkit-text-fill-color:#ffffff !important;
+  opacity:1 !important; background:transparent !important; }
+[data-testid="stSidebar"] [data-testid="stSelectbox"] svg { fill:#cfe0f5 !important; color:#cfe0f5 !important; }
+/* açılan dil listesi her iki temada da opak */
+[data-baseweb="popover"] ul[role="listbox"], [data-baseweb="popover"] [data-baseweb="menu"] { opacity:1 !important; }
+
+/* ---------- koyu tema ---------- */
+html.go-koyu { --ink:#e4ebf4; --muted:#a3b3c6; --line:#2b3c53; color-scheme:dark; }
+html.go-koyu .stApp { background:#0d1625 !important; color:var(--ink); }
+html.go-koyu .stApp h1, html.go-koyu .stApp h2, html.go-koyu .stApp h3, html.go-koyu .stApp h4 { color:#eef3f9; }
+html.go-koyu .soft-card, html.go-koyu div[data-testid="stMetric"], html.go-koyu div[data-testid="stForm"],
+html.go-koyu .notice-bar, html.go-koyu .access-panel, html.go-koyu .record-banner, html.go-koyu .oneri-kutu {
+  background:#142238; border-color:var(--line); box-shadow:none; }
+html.go-koyu .soft-card:hover { box-shadow:0 10px 24px rgba(0,0,0,.35); }
+html.go-koyu .soft-card p, html.go-koyu .page-heading p, html.go-koyu .durum-not, html.go-koyu .crumb,
+html.go-koyu .record-kicker, html.go-koyu .notice-bar { color:var(--muted); }
+html.go-koyu .section-title, html.go-koyu .crumb b, html.go-koyu .record-id, html.go-koyu .top-brand-name { color:#eef3f9; }
+html.go-koyu .crumb span { color:#5f7390; }
+html.go-koyu .topbar { border-bottom-color:var(--line); }
+html.go-koyu .eyebrow-dark { color:#8fc1ff; }
+html.go-koyu .emergency { background:#2a1517; border-color:#5d2b2b; color:#f4cdc7; }
+html.go-koyu .emergency b { color:#ff9384; }
+html.go-koyu div[data-testid="stRadio"] > div[role="radiogroup"] label { background:#142238; border-color:var(--line); color:#d6e1ee; }
+html.go-koyu div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) { background:#1c3557; border-color:#5b8fd0; color:#fff; }
+html.go-koyu .ib-blue { background:#1b3150; color:#9cc3f5; } html.go-koyu .ib-green { background:#143728; color:#86d9ad; }
+html.go-koyu .ib-violet { background:#2a2450; color:#b9a9f5; } html.go-koyu .ib-amber { background:#3a2c10; color:#f1c46e; }
+html.go-koyu .ib-rose { background:#3b1a21; color:#f3a3ae; }
+html.go-koyu .demo-tag { background:#1e293b; color:#cbd5e1; border-color:#475569; }
+html.go-koyu .prio-none { background:#243246; color:#c3cfdd; }
+html.go-koyu [style*="color:#5b6b7e"] { color:var(--muted) !important; }
+html.go-koyu .stButton > button[kind="secondary"], html.go-koyu .stDownloadButton > button, html.go-koyu .stFormSubmitButton > button[kind="secondary"] {
+  background:#18273e; border-color:#33475f; color:#e4ebf4; }
+html.go-koyu .stButton > button[kind="secondary"] p, html.go-koyu .stDownloadButton > button p { color:#e4ebf4; }
+html.go-koyu [data-testid="stSidebar"] .stButton > button[kind="secondary"] { background:transparent; border:0; }
+/* Streamlit sürümü [theme.dark] ayarını desteklemezse giriş alanları da lacivert olsun */
+html.go-koyu .stMain [data-testid="stSelectbox"] div[role="group"], html.go-koyu .stMain [data-baseweb="select"] > div,
+html.go-koyu .stMain [data-testid="stTextAreaRootElement"], html.go-koyu .stMain [data-baseweb="textarea"],
+html.go-koyu .stMain [data-baseweb="input"], html.go-koyu .stMain [data-testid="stFileUploaderDropzone"],
+html.go-koyu .stMain [data-testid="stTextInputRootElement"] { background:#17263d !important; border-color:#33475f !important; }
+html.go-koyu .stMain textarea, html.go-koyu .stMain input { background:transparent !important; color:#e4ebf4 !important; }
+html.go-koyu .stApp [data-testid="stMarkdownContainer"], html.go-koyu .stApp [data-testid="stWidgetLabel"] { color:var(--ink); }
 </style>
 """

@@ -3257,3 +3257,11 @@ _V315_EN = {
 }
 for _k, _v in _V315_EN.items():
     CATALOG.setdefault(_k, _v)
+
+
+# v3.25: eksik çeviriler (DE/FR/ES/AR/AZ'de İngilizceye düşen ~630 metin + v3.25 yeni metinleri).
+from i18n_v325 import EN_EK as _V325_EN, CEVIRILER as _V325_CEVIRI
+for _k, _v in _V325_EN.items():
+    CATALOG.setdefault(_k, _v)
+for _language, _entries in _V325_CEVIRI.items():
+    MULTI_CATALOG[_language].update(_entries)
