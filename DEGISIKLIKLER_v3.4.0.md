@@ -165,10 +165,18 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 
 ## v3.23.0 (son denetim)
 - **Canlı modda "demo" metinleri temizlendi:** KVKK/saklama sayfası, Etki Merkezi uyarısı ve PDF özet cümlesi artık "demo" demez (PDF'te demo kaydı varsa eski cümle korunur).
-- **KVKK aydınlatma metni:** köşeli yer tutucular kalktı; veri sorumlusu Bozüyük Fen Lisesi, barındırma/yurt dışı aktarım gerçeğe uygun yazıldı. İsteğe bağlı Secrets `[kvkk]` (veri_sorumlusu, iletisim, hukuki_sebep) ile okulun kendi bilgisi yazılabilir. "Resmî metin için okul müdürlüğü ve hukuk danışmanı onayı gerekir" notu eklendi.
+- **KVKK aydınlatma metni:** köşeli yer tutucular kalktı; veri sorumlusu alanı, barındırma/yurt dışı aktarım gerçeğe uygun yazıldı. İsteğe bağlı Secrets `[kvkk]` (veri_sorumlusu, iletisim, hukuki_sebep) ile okulun kendi bilgisi yazılabilir. "Resmî metin için okul müdürlüğü ve hukuk danışmanı onayı gerekir" notu eklendi.
 - **Gizlilik ve güvenlik mimarisi sayfası güncellendi:** iki adımlı doğrulama, öğretmen hesapları ve askıya alma, günlük mührü, şifreli uzak yedek, yönetici izleme taramasının neleri gönderdiği, yeniden başlatma sınırlaması. Geçici "deneme verisi silme" aracı varsa sayfa bunu dürüstçe belirtir; araç silinince madde kendiliğinden kalkar.
 - **İngilizce çeviri:** maskelenen bilgi türleri (telefon, e-posta, kart no, T.C. kimlik no) ve "Öncelik sinyali" değeri artık çevriliyor.
 - **Streamlit ayarı (.streamlit/config.toml):** beklenmeyen hatada ziyaretçiye yığın izi gösterilmez, geliştirici menüsü gizlenir, telemetri kapalı, XSRF koruması açık.
 - requirements-dev.txt'e pypdf eklendi (PDF testleri için).
 - Testler: test_v323_denetim.py (12).
 - **Onam formu PDF (v3.23.0):** Gizlilik ve KVKK > Onam akışı sekmesindeki .txt indirme kaldırıldı; yerine resmî görünümlü A4 PDF geldi (okul başlığı, numaralı maddeler, KVKK aydınlatma maddesi, onay kutuları, imza kutuları, doldurulacak boş alanlar). "Form türü": 18 yaşından küçük (öğrenci beyanı + veli/yasal temsilci izni) veya 18 yaş ve üzeri (yalnızca kendi onamı). Türkçe ve İngilizce (diğer diller İngilizce). Yasal dayanağı belirsiz alanlar [köşeli parantezle] boş bırakıldı. Uygulama hiçbir veri toplamaz. Testler: test_v323_onam_formu.py (9). Toplam 400 test.
+
+## v3.24.0
+- **Okula özgü bilgiler kaldırıldı:** uygulama artık belirli bir okula bağlı değil. Kenar çubuğundaki okul logosu ve okul adı kaldırıldı (yerine başlık konmadı; menü doğrudan başlar), logo dosyası silindi.
+- Bakım ekranı alt bilgisi yalnızca "Güvenli Okul"; Yardım merkezi uyarısı okul adı olmadan (7 dilde).
+- **KVKK aydınlatma metni:** "Veri sorumlusu" ve "İletişim" alanları varsayılan olarak boş. İstenirse Secrets `[kvkk]` (veri_sorumlusu, iletisim) ile doldurulabilir.
+- **Onam formu PDF:** üst banttaki okul adı kaldırıldı; "Uygulama yeri" ve "Veri sorumlusu" doldurulacak boş alan.
+- **Modern PDF rapor:** kapak ve alt bilgideki okul adı kaldırıldı.
+- Test: test_v324_okul_bilgisi_yok.py (kaynak kodda, metinlerde ve PDF'lerde okul adı/logo kalmadığını denetler).

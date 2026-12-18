@@ -54,7 +54,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.23.0"
+APP_SURUMU = "3.24.0"
 ss = st.session_state
 
 
@@ -302,7 +302,7 @@ def bakim_ekrani(ozel_mesaj: str = "", donus: str = "") -> None:
  <p>{html.escape(_tr("Kendini veya bir arkadaşını tehlikede hissediyorsan hemen 112'yi ara ya da okuldaki rehberlik servisine git."))}</p>
  <div class="bk-soss">{hatlar}</div>
 </div>
-<div class="bk-foot">Güvenli Okul · Bozüyük Fen Lisesi</div>""", unsafe_allow_html=True)
+<div class="bk-foot">Güvenli Okul</div>""", unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1, 1])
     if c2.button(_tr("Yeniden dene"), key="bakim_yeniden", icon=":material/refresh:", width="stretch"):
         st.rerun()
@@ -371,15 +371,6 @@ HERO_SVG = (
     "<circle cx='268' cy='62' r='7' fill='#ffd166'/><circle cx='46' cy='92' r='5' fill='#7ee0c3'/>"
     "<circle cx='286' cy='130' r='4' fill='#fff' fill-opacity='.7'/></svg>"
 )
-
-
-@st.cache_resource
-def _logo_veri_adresi() -> str:
-    """Logo, sayfaya satır içi gömülür (harici istek yok)."""
-    yol = Path(__file__).with_name("bozuyuk_fen_lisesi_logo.png")
-    if not yol.exists():
-        return ""
-    return "data:image/png;base64," + base64.b64encode(yol.read_bytes()).decode("ascii")
 
 
 DURUM_SINIF = {"İnceleme bekliyor": "status-waiting", "İnceleniyor": "status-active",
@@ -1619,7 +1610,7 @@ def sayfa_yardim() -> None:
     for baslik, aciklama in gelistirmeler.HELP_STEPS:
         st.markdown(f"### {_tr(baslik)}")
         st.write(_tr(aciklama))
-    st.warning("Güvenli Okul, Bozüyük Fen Lisesi'nin anonim bildirim ve takip sistemidir. Acil yardım hattı değildir; acil bir tehlike varsa hemen 112'yi arayın veya rehberlik servisine gidin.")
+    st.warning("Güvenli Okul, anonim bildirim ve takip sistemidir. Acil yardım hattı değildir; acil bir tehlike varsa hemen 112'yi arayın veya rehberlik servisine gidin.")
     altbilgi()
 
 
@@ -2398,12 +2389,6 @@ with st.sidebar:
                 setattr(_DG, _component, _cevirici(_sinif_yontemi, _component, True))
         st._guvenli_okul_originals = _originals
         st._guvenli_okul_i18n_wrapped = True
-    _logo = _logo_veri_adresi()
-    if _logo:
-        st.markdown(f"<div class='sb-logo'><img src='{_logo}' alt='Bozüyük Fen Lisesi logosu'></div>",
-                    unsafe_allow_html=True)
-    st.markdown("<div class='top-brand'><div><div class='top-brand-name'>Bozüyük Fen Lisesi"
-                "</div><div class='top-brand-sub'>Güvenli Okul · Bildirim ve takip</div></div></div>", unsafe_allow_html=True)
     for baslik, ogeler in NAV:
         st.markdown(f"<div class='nav-title'>{_tr(baslik)}</div>", unsafe_allow_html=True)
         for ad, ikon in ogeler:

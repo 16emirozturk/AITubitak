@@ -44,7 +44,7 @@ def test_help_center_steps_are_translated_for_all_supported_languages():
         "Gönderimden sonra oluşan kodu güvenli bir yerde saklayın. Kod, bildirimin durumunu sorgulamak içindir.",
         "Bildirim sorgula alanında takip kodunu girin. Öğrenci ekranında açıklama ve inceleme notları gösterilmez.",
         "Yetkili personel bildirimi insan değerlendirmesiyle inceler. Otomatik sinyaller tek başına karar vermez.",
-        "Güvenli Okul, Bozüyük Fen Lisesi'nin anonim bildirim ve takip sistemidir. Acil yardım hattı değildir; acil bir tehlike varsa hemen 112'yi arayın veya rehberlik servisine gidin.",
+        "Güvenli Okul, anonim bildirim ve takip sistemidir. Acil yardım hattı değildir; acil bir tehlike varsa hemen 112'yi arayın veya rehberlik servisine gidin.",
     ]
     for language in i18n.LANGUAGES:
         if language == "Türkçe":

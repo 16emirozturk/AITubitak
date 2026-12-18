@@ -130,9 +130,6 @@ div[data-testid="stMetric"] { box-shadow:0 1px 2px rgba(23,44,71,.05); }
 .ib-rose { background:#fde6e8; color:#b23a48; }
 .section-title { font-size:1.15rem; font-weight:800; color:#17263c; margin:1.6rem 0 .7rem; }
 .emergency { border-radius:14px; }
-.sb-logo { display:flex; justify-content:center; padding:.5rem 0 .7rem; }
-.sb-logo img { width:108px; height:108px; border-radius:50%;
-  box-shadow:0 0 0 4px rgba(255,255,255,.14), 0 10px 22px rgba(0,0,0,.35); }
 [data-testid="stSidebar"] .top-brand { justify-content:center; text-align:center; padding-top:0; }
 @media (max-width:700px) {
   .hero { grid-template-columns:1fr; padding:1.4rem 1.2rem; }

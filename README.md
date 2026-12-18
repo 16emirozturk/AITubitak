@@ -106,7 +106,6 @@ kota mümkün değildir). Streamlit Cloud'da yerel SQLite dosyası kalıcı depo
 
 ## v2.3 — Modern arayüz ve ek sayfalar
 - Gradyanlı karşılama alanı ve satır içi SVG illüstrasyon/ikon rozetleri (harici resim, CDN, yazı tipi yok).
-- Logo kenar çubuğuna gömülü (base64) olarak yerleştirilir; ek istek yapılmaz.
 - Acil hatlar: 112, 183, 444 0 632 (MEBİM). Yayından önce resmî kaynaklardan yeniden doğrulayın.
 - Yeni sayfalar: **Destek rehberi** (herkese açık), **Trend ve ortam** (yönetici; küçük hücre bastırmalı),
   **Gizlilik ve KVKK** (aydınlatma taslağı, veri envanteri, saklama politikası, onam akışı simülasyonu).
@@ -135,7 +134,7 @@ Not: Eski veritabanında daha önce saat başına yuvarlanmış zaman damgaları
 - Kenar çubuğundan Türkçe, English, Deutsch, Français, Español, العربية veya Azərbaycan dili seçilebilir.
 - Menü, bildirim formu ve seçenekleri, yönetici inceleme ekranları, istatistikler, trend/ortam analizi, Etki Merkezi, destek rehberi, güvenli kullanım, gizlilik/KVKK ve onam simülasyonu için yerelleştirme kataloğu kullanılır.
 - Kullanıcıların yazdığı bildirim açıklamaları, yönetici notları ve Etki Merkezi çalışma başlığı/açıklaması/sorumlu kişi alanları otomatik çevrilmez; özgün metinleri korunur.
-- Okulun resmî adı (**Bozüyük Fen Lisesi**) ve proje adı (**Güvenli Okul**) korunur. Arapça arayüz RTL yönünü, takip kodları ise LTR yönünü kullanır.
+- Proje adı (**Güvenli Okul**) çevrilmez; uygulamada belirli bir okula ait ad, logo veya iletişim bilgisi yer almaz. Arapça arayüz RTL yönünü, takip kodları ise LTR yönünü kullanır.
 - Bilinen arayüz anahtarında hedef dil çevirisi henüz yoksa Türkçe metin sızdırmak yerine İngilizce karşılık gösterilir. Katalogda bulunmayan serbest metin olduğu gibi bırakılır; otomatik makine çevirisi yapılmaz.
 - Tarih/saat gösterimleri dil bazında biçimlendirilir; veritabanındaki zaman damgaları değiştirilmez.
 - Çeviriler uygulama içi kontrollerle sınanmıştır; yayımlanmadan önce özellikle hukuki ve öğrenci destek metinlerinin ilgili dillerde ana dili konuşan kişilerce son okuması önerilir.

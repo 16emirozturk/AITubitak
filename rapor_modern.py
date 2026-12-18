@@ -18,7 +18,7 @@ SEVIYE_RENK = {"Kırmızı": "#D64545", "Turuncu": "#F0883E", "Sarı": "#E9C46A"
 RISK_RENK = ["#4CAF8E", "#F0B33E", "#D64545"]
 
 TR = {
-    "baslik": "Güvenli Okul", "alt": "Bildirim ve Takip Raporu", "okul": "Bozüyük Fen Lisesi",
+    "baslik": "Güvenli Okul", "alt": "Bildirim ve Takip Raporu", "okul": "",
     "uretim": "Oluşturulma", "donem": "Veri aralığı", "yok": "Henüz kayıt yok",
     "k_toplam": "Toplam bildirim", "k_acik": "Açık bildirim", "k_yuksek": "Açık yüksek riskli", "k_karantina": "Karantinada",
     "s2": "Genel görünüm", "s2_alt": "Bildirimlerin türü, önceliği ve risk dağılımı",
@@ -39,7 +39,7 @@ TR = {
     "gizli": "Gizlilik: yalnızca toplu veri", "sayfa": "Sayfa",
 }
 EN = {
-    "baslik": "Güvenli Okul", "alt": "Reporting and Follow-up Report", "okul": "Bozüyük Science High School",
+    "baslik": "Güvenli Okul", "alt": "Reporting and Follow-up Report", "okul": "",
     "uretim": "Generated", "donem": "Data range", "yok": "No records yet",
     "k_toplam": "Total reports", "k_acik": "Open reports", "k_yuksek": "Open high-risk", "k_karantina": "In quarantine",
     "s2": "Overview", "s2_alt": "Report type, priority and risk distribution",
@@ -116,7 +116,7 @@ def modern_rapor(dil: str = "Türkçe", font_dizinleri=None) -> bytes:
     def alt_bilgi():
         sayfa_no[0] += 1
         c.setStrokeColor(_hex(CIZGI)); c.setLineWidth(0.6); c.line(M, 36, W - M, 36)
-        txt(M, 22, f"{T['baslik']} · {T['okul']}", 8, font, SOLUK)
+        txt(M, 22, " · ".join(x for x in (T["baslik"], T["okul"]) if x), 8, font, SOLUK)
         txt(W / 2, 22, T["gizli"], 8, font, SOLUK, "c")
         txt(W - M, 22, f"{T['sayfa']} {sayfa_no[0]}", 8, font, SOLUK, "r")
 
@@ -196,7 +196,8 @@ def modern_rapor(dil: str = "Türkçe", font_dizinleri=None) -> bytes:
     c.drawPath(p, stroke=0, fill=1)
     txt(M, H * 0.57, T["baslik"], 40, bold, "#FFFFFF")
     txt(M, H * 0.57 - 34, T["alt"], 20, font, "#D5E3F5")
-    txt(M, H * 0.57 - 62, T["okul"], 12, font, "#9DBBE0")
+    if T["okul"]:
+        txt(M, H * 0.57 - 62, T["okul"], 12, font, "#9DBBE0")
     simdi = datetime.now(db.TZ).strftime("%d.%m.%Y %H:%M")
     aralik = (f"{ek['ilk_tarih']} – {ek['son_tarih']}" if ek["ilk_tarih"] else T["yok"])
     kart(M, H * 0.38 - 120, W - 2 * M, 96, 16)

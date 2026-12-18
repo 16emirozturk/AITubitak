@@ -20,14 +20,14 @@ _PROJE_EN = "Anonymous Reporting Against Peer Bullying, AI-Assisted Risk Priorit
 
 METIN = {
     "Türkçe": {
-        "okul": "BOZÜYÜK FEN LİSESİ",
+        "okul": "",
         "baslik": "GÖNÜLLÜ KATILIM VE VELİ ONAM FORMU",
         "alt": "Araştırma katılımcı bilgilendirme ve onam formu",
         "bilgi": [
             ("Proje adı", _PROJE_TR),
             ("Proje yürütücüleri (öğrenciler)", "[Ad Soyad]   [Ad Soyad]"),
             ("Danışman öğretmen", "[Ad Soyad]"),
-            ("Uygulama yeri", "Bozüyük Fen Lisesi"),
+            ("Uygulama yeri", "[__________________]"),
             ("Uygulama tarihleri", "[__ / __ / ____ – __ / __ / ____]"),
             ("MEB Araştırma Uygulama İzni", "Tarih: [__ / __ / ____]   Sayı: [__________]"),
         ],
@@ -57,8 +57,8 @@ METIN = {
              "destek isteyebilirsiniz. Acil bir tehlike durumunda 112 Acil Çağrı Merkezi aranmalıdır. Bu çalışma rehberlik hizmetinin yerini almaz."),
             ("Kişisel verilerin korunması (aydınlatma)",
              "Bu form üzerinde yer alan ad-soyad, sınıf ve imza bilgileri yalnızca gönüllü katılımın ve velinin bilgilendirilmesinin "
-             "belgelenmesi amacıyla, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında işlenir. Veri sorumlusu: Bozüyük Fen Lisesi "
-             "[yetkili kişi/birim]. Hukuki sebep: [hukuk danışmanı tarafından belirlenecektir]. Saklama süresi: [süre]. Kanunun 11. maddesinde "
+             "belgelenmesi amacıyla, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında işlenir. Veri sorumlusu: "
+             "[__________________]. Hukuki sebep: [hukuk danışmanı tarafından belirlenecektir]. Saklama süresi: [süre]. Kanunun 11. maddesinde "
              "sayılan haklarınız için şu adrese başvurabilirsiniz: [KVKK iletişim adresi]."),
             ("İletişim",
              "Danışman öğretmen: [Ad Soyad]   Telefon / e-posta: [__________________]"),
@@ -88,14 +88,14 @@ METIN = {
         "alt_bilgi": "Güvenli Okul · Gönüllü Katılım ve Veli Onam Formu",
     },
     "English": {
-        "okul": "BOZÜYÜK SCIENCE HIGH SCHOOL",
+        "okul": "",
         "baslik": "VOLUNTARY PARTICIPATION AND PARENTAL CONSENT FORM",
         "alt": "Research participant information and consent form",
         "bilgi": [
             ("Project title", _PROJE_EN),
             ("Project team (students)", "[Full name]   [Full name]"),
             ("Advisor teacher", "[Full name]"),
-            ("Place of study", "Bozüyük Science High School"),
+            ("Place of study", "[__________________]"),
             ("Study dates", "[__ / __ / ____ – __ / __ / ____]"),
             ("Ministry research permit", "Date: [__ / __ / ____]   Number: [__________]"),
         ],
@@ -125,7 +125,7 @@ METIN = {
              "support. In an emergency call 112. This study does not replace guidance services."),
             ("Protection of personal data (privacy notice)",
              "The name, class and signature on this form are processed only to document voluntary participation and the parent's information, "
-             "under Law No. 6698 on the Protection of Personal Data. Data controller: Bozüyük Science High School [responsible person/unit]. "
+             "under Law No. 6698 on the Protection of Personal Data. Data controller: [__________________]. "
              "Legal basis: [to be determined by legal counsel]. Retention period: [period]. For the rights listed in Article 11 of the Law you "
              "may apply to: [data protection contact address]."),
             ("Contact", "Advisor teacher: [Full name]   Phone / e-mail: [__________________]"),

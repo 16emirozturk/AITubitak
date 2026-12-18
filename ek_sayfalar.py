@@ -174,7 +174,9 @@ def trend() -> None:
 
 # ================================================ E) GİZLİLİK, KVKK VE ONAM PANELİ
 _AYDINLATMA_SABLON = """\
-**Veri sorumlusu:** {sorumlu} · **İletişim:** {iletisim}
+**Veri sorumlusu:** {sorumlu}
+
+**İletişim:** {iletisim}
 
 **İşlenen veriler:** Bildirim formunda yazdığınız olay bilgisi (tür, ortam, zaman, açıklama). Ad, soyad, sınıf,
 telefon istenmez. Açıklamadaki telefon, T.C. kimlik no, e-posta ve IBAN otomatik maskelenir.
@@ -193,8 +195,8 @@ size bağlamak mümkün olmadığından bazı haklar (erişim, düzeltme) teknik
 """
 
 _VARSAYILAN_KVKK = {
-    "sorumlu": "Bozüyük Fen Lisesi",
-    "iletisim": "okul yönetimi ve rehberlik servisi",
+    "sorumlu": "",
+    "iletisim": "",
     "hukuki": "Okul yönetimi ve veri sorumlusu tarafından, hukuk danışmanıyla belirlenir ve okul tarafından duyurulur.",
 }
 

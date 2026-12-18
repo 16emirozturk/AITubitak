@@ -29,7 +29,7 @@ def test_aydinlatma_metninde_yer_tutucu_yok():
     metin, _ = ek_sayfalar.aydinlatma_metni()
     assert not re.search(r"\[[A-ZÇĞİÖŞÜ /ÖĞ:.,]{6,}\]", metin)          # [OKUL ADI / KURUM] gibi köşeli yer tutucular
     assert "demo" not in metin.lower()
-    assert "Streamlit Community Cloud" in metin and "Groq" in metin and "Bozüyük Fen Lisesi" in metin
+    assert "Streamlit Community Cloud" in metin and "Groq" in metin
 
 
 def test_kvkk_ayarlari_secrets_ile_degisir(monkeypatch):

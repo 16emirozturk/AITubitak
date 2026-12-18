@@ -20,7 +20,7 @@ def test_18_alti_ogrenci_ve_veli_bolumleri_var():
     pdf = o.onam_formu_pdf(o.YAS_KUCUK, "Türkçe")
     assert pdf[:5] == b"%PDF-" and len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 2
     t = _metin(pdf)
-    for beklenen in ("GÖNÜLLÜ KATILIM VE VELİ ONAM FORMU", "BOZÜYÜK FEN LİSESİ", "A. Öğrenci (katılımcı) beyanı",
+    for beklenen in ("GÖNÜLLÜ KATILIM VE VELİ ONAM FORMU", "A. Öğrenci (katılımcı) beyanı",
                      "B. Veli / yasal temsilci izni", "Kişisel verilerin korunması", "6698 sayılı", "İmza", "Gönüllülük ve ayrılma hakkı"):
         assert beklenen in t, beklenen
     assert "Sayfa 1 / 2" in t and "Sayfa 2 / 2" in t
