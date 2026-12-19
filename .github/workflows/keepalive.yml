@@ -2,8 +2,10 @@ name: Uygulamayı açık tut
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # her 30 dakikada bir (GitHub bazen tek çalıştırmayı atlar, sık çalışırsa sorun olmaz)
-  workflow_dispatch: {}       # elle de çalıştırılabilir
+    # Her 30 dakikada bir istenir. GitHub zamanlı işleri geciktirebilir/atlayabilir
+    # (pratikte 1-6 saatte bir). Streamlit ~12 saat ziyaretsizlikte uyuttuğu için yeterli.
+    - cron: "7,37 * * * *"
+  workflow_dispatch: {}       # Actions sekmesinden elle de çalıştırılabilir
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,5 +29,12 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Siteyi ziyaret et
         env:
-          APP_URL: https://aitubitak-11.streamlit.app/
+          APP_URL: https://yanindayim.streamlit.app/
         run: python .github/scripts/ping.py
+      - name: Başarısızsa ekran görüntüsünü sakla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ping-ekran-goruntusu
+          path: ping_cikti/
+          retention-days: 7
