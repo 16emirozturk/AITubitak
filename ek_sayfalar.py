@@ -116,7 +116,9 @@ def _isi_tablosu(matris: dict, satirlar: list[str], sutunlar: list[str]) -> str:
                 hucre.append("<td style='text-align:center;color:#9aa8b8'>·</td>")
             else:
                 a = 0.15 + 0.75 * v / en_buyuk
-                hucre.append(f"<td style='text-align:center;font-weight:700;background:rgba(49,95,150,{a:.2f});"
+                # Opak renk (beyaza karışmış mavi): açık ve koyu temada metin okunur kalır.
+                zemin = "#%02x%02x%02x" % tuple(round(255 - (255 - k) * a) for k in (49, 95, 150))
+                hucre.append(f"<td style='text-align:center;font-weight:700;background:{zemin};"
                              f"color:{'#fff' if a > .55 else '#1d2b3d'}'>{v}</td>")
         govde.append(f"<tr><th style='text-align:left;padding:.4rem;font-size:.8rem'>{html.escape(_tr(r))}</th>"
                      + "".join(hucre) + "</tr>")

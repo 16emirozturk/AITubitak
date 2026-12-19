@@ -202,3 +202,8 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - Test: testler/test_v326_yonlendirme.py (eşleme, taban, pasiflik, 7 dil, öğrenci ekranında görünmeme, modül silinince uygulamanın çalışması).
 - **Kendine zarar istisnası:** açıklamada kendine zarar sinyali (intihar, kendime zarar, ölmek/yaşamak istemiyorum vb.) varsa ve şiddet sinyali (silah/bıçak/bomba, tehdit ifadesi, olay türü Tehdit veya devam eden fiziksel olay) yoksa öneri 5. basamak (psikiyatri desteği) olur, 6 (polis) değil. Şiddet sinyali de varsa 6 kalır.
 - **Bilinen sınırlar:** Streamlit AppTest ve ayrı HTML ekran görüntüsüyle denendi; canlı sitede ve telefonda denenmedi. Kendine zarar tespiti yerel sözlükle yapılır; sözlükte olmayan ifadeleri yakalamaz.
+
+## v3.26.1
+- **Koyu tema, canlı sitede çalışmıyordu:** Streamlit Community Cloud uygulamayı bir iframe içinde açar; tema betiği üst sayfanın belgesini okumaya çalışıp (başka kaynak olduğu için) sessizce duruyordu. Bu yüzden menüden "Dark" seçilince üst şerit koyulaşıyor ama sayfa açık kalıyordu. Betik artık üst belge okunamazsa kendi belgesini kullanır. Başka kaynaktan iframe içinde açılan sayfada (canlıdakine benzer) önce hata yeniden üretildi, sonra düzeltme doğrulandı.
+- Koyu temada durum/öncelik etiketleri (CANLI, Bekliyor, Turuncu vb.) koyu zeminde okunur.
+- Isı haritası hücreleri opak renkle çizilir.

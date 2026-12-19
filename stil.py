@@ -150,8 +150,14 @@ _TEMA_BETIGI = """
 (function () {
   if (window.__goTemaIzleyici) return;
   window.__goTemaIzleyici = true;
-  var d;
-  try { d = window.parent.document; } catch (e) { return; }
+  // Streamlit Community Cloud uygulamayı bir iframe içinde açar: üst sayfa başka bir kaynaktır ve
+  // window.parent.document okunamaz. Bu yüzden önce üst belge denenir (components.html yedeği),
+  // olmazsa betiğin çalıştığı belge kullanılır (st.html aynı belgede çalışır).
+  var d = null;
+  try {
+    if (window.parent && window.parent.document && window.parent.document.querySelector(".stApp")) d = window.parent.document;
+  } catch (e) { d = null; }
+  if (!d) d = document;
   function parlaklik(renk) {
     var m = (renk || "").match(/[0-9.]+/g);
     if (!m || m.length < 3) return 1;
@@ -242,6 +248,12 @@ html.go-koyu div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input
 html.go-koyu .ib-blue { background:#1b3150; color:#9cc3f5; } html.go-koyu .ib-green { background:#143728; color:#86d9ad; }
 html.go-koyu .ib-violet { background:#2a2450; color:#b9a9f5; } html.go-koyu .ib-amber { background:#3a2c10; color:#f1c46e; }
 html.go-koyu .ib-rose { background:#3b1a21; color:#f3a3ae; }
+html.go-koyu .status-waiting, html.go-koyu .prio-mid { color:#ffd78a; background:#4a3810; }
+html.go-koyu .status-active, html.go-koyu .prio-low, html.go-koyu .pri-blue { color:#a9c4ff; background:#1c2d52; }
+html.go-koyu .status-followup, html.go-koyu .prio-high { color:#ffb98f; background:#4d2a16; }
+html.go-koyu .status-done { color:#8ee0ad; background:#173a26; }
+html.go-koyu .pri-orange { color:#ffd0b0; background:#5a2d12; }
+html.go-koyu .pri-yellow { color:#ffe58a; background:#4a3f0c; }
 html.go-koyu .demo-tag { background:#1e293b; color:#cbd5e1; border-color:#475569; }
 html.go-koyu .prio-none { background:#243246; color:#c3cfdd; }
 html.go-koyu [style*="color:#5b6b7e"] { color:var(--muted) !important; }
