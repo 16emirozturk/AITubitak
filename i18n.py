@@ -3265,3 +3265,14 @@ for _k, _v in _V325_EN.items():
     CATALOG.setdefault(_k, _v)
 for _language, _entries in _V325_CEVIRI.items():
     MULTI_CATALOG[_language].update(_entries)
+
+
+# v3.26 DENEME: pasif yönlendirme basamakları (yonlendirme.py). Dosya silinirse bu blok sessizce atlanır.
+try:
+    from yonlendirme import CEVIRI_EN as _YB_EN, CEVIRILER as _YB_CEVIRI
+except ImportError:
+    _YB_EN, _YB_CEVIRI = {}, {}
+for _k, _v in _YB_EN.items():
+    CATALOG.setdefault(_k, _v)
+for _language, _entries in _YB_CEVIRI.items():
+    MULTI_CATALOG[_language].update(_entries)

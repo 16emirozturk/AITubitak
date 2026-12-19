@@ -191,3 +191,14 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - **Çeviriler tamamlandı:** Almanca, Fransızca, İspanyolca, Arapça ve Azerbaycancada İngilizceye düşen ~630 metin çevrildi (`i18n_v325.py`). Dosya yükleyicinin İngilizce yazıları ("Upload", "5MB per file") da seçili dilde gösterilir.
 - Testler: test_v325_ekler.py, test_v325_ceviri_tam.py (kullanılan her metnin 5 dilde karşılığı olmalı), öğretmen sınırı testi.
 - **Bilinen sınırlar:** Streamlit'in kendi menüsü (Settings, Rerun vb.) ve nadir görülen yükleme hata mesajları İngilizcedir. Çeviriler makine desteğiyle yazıldı; anadili konuşan biri tarafından okunmadı. Telefonda görsel test yapılmadı.
+
+## v3.26.0 (DENEME: pasif yönlendirme basamakları)
+- **Yeni `yonlendirme.py` (tek, izole modül):** Bildirim inceleme ekranında (yalnız yetkili; öğrenci görmez) "Önerilen öncelik" kutusunun altında 6 basamak, yeşilden kırmızıya: 1 Öğrenci görüşmesi, 2 Sınıf rehber öğretmeni / müşavirlik (yeşil); 3 Aile görüşmesi, 4 Psikolog desteği (sarı); 5 Psikiyatri desteği (turuncu); 6 Okul polisi / Emniyet Genel Müdürlüğü (kırmızı).
+- Sistem bir basamağı **önerir** (büyük, vurgulu). Etiket: yapay zekâ bu kayıtta kullanıldıysa "Yapay zekâ önerisi", kullanılmadıysa "Otomatik öneri (kural tabanlı)". Altta 6 basamağın hepsi görünür, önerilen çerçeveli.
+- **Butonlar pasif:** yalnız `<span>`; tıklanmaz, işlem başlatmaz, veritabanına hiçbir şey yazmaz. Şema değişmedi.
+- **Eşleme (iki tablonun büyüğü):** öncelik önerisi Mavi→1, Sarı→3, Turuncu→5, Kırmızı→6; risk puanı 1-3→1, 4-5→2, 6→4, 7→5, 8-10→6. Yetkilinin nihai önceliği daha yüksekse o kullanılır; düşükse öneri düşmez (güvenlik tabanı).
+- 7 dil çevirisi modülün içinde; `i18n.py` sonunda yüklenir.
+- **Çıkarmak için:** `yonlendirme.py` dosyasını silmek yeter (app.py ve i18n.py dosya yoksa özelliği sessizce atlar; testi `testler/test_v326_yonlendirme.py` de silinmeli).
+- Test: testler/test_v326_yonlendirme.py (eşleme, taban, pasiflik, 7 dil, öğrenci ekranında görünmeme, modül silinince uygulamanın çalışması).
+- **Kendine zarar istisnası:** açıklamada kendine zarar sinyali (intihar, kendime zarar, ölmek/yaşamak istemiyorum vb.) varsa ve şiddet sinyali (silah/bıçak/bomba, tehdit ifadesi, olay türü Tehdit veya devam eden fiziksel olay) yoksa öneri 5. basamak (psikiyatri desteği) olur, 6 (polis) değil. Şiddet sinyali de varsa 6 kalır.
+- **Bilinen sınırlar:** Streamlit AppTest ve ayrı HTML ekran görüntüsüyle denendi; canlı sitede ve telefonda denenmedi. Kendine zarar tespiti yerel sözlükle yapılır; sözlükte olmayan ifadeleri yakalamaz.

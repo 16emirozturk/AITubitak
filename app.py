@@ -37,6 +37,10 @@ import ekler as ek_mod
 import rapor_modern
 import risk_analizi as risk
 import stil
+try:  # v3.26 DENEME: pasif yönlendirme basamakları; çıkarmak için yonlendirme.py dosyasını silmek yeter
+    import yonlendirme
+except ImportError:
+    yonlendirme = None
 
 db.AI_ARKA_PLAN = True   # yapay zekâ çağrısı bildirim gönderimini bekletmez
 from sabitler import (ACIL_HATLAR, BIRIMLER, DURUMLAR, ONCELIK_SIRASI, ONCELIKLER, OLAY_TURLERI,
@@ -55,7 +59,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.25.0"
+APP_SURUMU = "3.26.0"
 ss = st.session_state
 
 
@@ -884,6 +888,8 @@ def _kayit_detayi(k: dict) -> None:
     a2.markdown(f"**{_tr('Olay devam ediyor mu?')}**  \n{_tr(k.get('devam_durumu') or 'Belirtilmedi')}")
     b2.markdown(f"**{_tr('Acil yetişkin desteği')}**  \n{_tr(k.get('acil_destek') or 'Belirtilmedi')}")
     _oncelik_karti(k)
+    if yonlendirme is not None:
+        yonlendirme.goster(st, k, _tr)
     if not k["anonim"]:
         with st.expander("Bildirimde belirtilen kişi bilgileri"):
             guvenli_metin(f"{_tr('Ad soyad:')} {(k['ad'] or _tr('Belirtilmedi'))} {k['soyad'] or ''}")
