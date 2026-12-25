@@ -24,7 +24,8 @@ UYANDIR = re.compile(r"get this app back up", re.I)
 UYKU_METNI = ("gone to sleep", "zzzz", "wake it back up")
 HATA_METNI = ("app not found", "does not exist", "you do not have access", "404")
 ACIK_SECICI = '[data-testid="stAppViewContainer"], [data-testid="stApp"], [data-testid="stSidebar"]'
-ACIK_METNI = ("yanındayım", "yanindayim", "güvenli okul", "guvenli okul", "safe school")
+# Yalnız boş Streamlit iskeleti değil, ana sayfanın (veya bakım ekranının) kendi yazısı aranır.
+ACIK_METNI = ("kimliğini vermeden bildir", "nasıl kullanılır", "bakımdayız")
 
 BEKLEME_SN = 150      # uygulamanın açılması için en çok bekleme
 OTURUM_SN = 20        # açıldıktan sonra oturumu açık tutma süresi
@@ -42,13 +43,14 @@ def tum_metin(page) -> str:
 
 
 def uygulama_acik(page) -> bool:
+    iskelet = False
     for frame in page.frames:
         try:
-            if frame.locator(ACIK_SECICI).count():
-                return True
+            iskelet = iskelet or bool(frame.locator(ACIK_SECICI).count())
         except Exception:
             pass
-    return any(t in tum_metin(page) for t in ACIK_METNI)
+    metin = tum_metin(page)
+    return iskelet and any(t in metin for t in ACIK_METNI)
 
 
 def uyandir_dugmesine_bas(page) -> bool:
