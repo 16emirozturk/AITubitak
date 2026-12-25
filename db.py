@@ -43,6 +43,7 @@ SEMA_SURUMU = 6  # v6: denetim_kaydi.muhur, oturum_kaydi; v5: ai_kaynagi; v3: ö
 AI_ARKA_PLAN = False  # app.py True yapar: yapay zekâ çağrısı öğrenciyi bekletmez (testlerde eşzamanlı)
 AI_BEKLIYOR = "bekliyor"
 _ai_isler: list = []
+AI_KOTA_BEKLEME_SN = (65, 130, 260)   # dakikalık kota dolduysa (sınıfça aynı anda gönderim) arka planda yeniden deneme araları
 ANONIM_ZAMAN_YUVARLA = False  # doğru SLA ve olay sıralaması için dakika/saniye korunur
 MAKS_NOT_UZUNLUGU = 1000
 _KOD_ALFABESI = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # 0/O, 1/I/L karışmaz
@@ -349,10 +350,7 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
                     _islem(conn, takip_no, "Ek eklendi", f"{n_resim} resim, {len(ekler) - n_resim} bağlantı",
                            "Bildirim formu", zaman)
             if arka_plan:
-                t = threading.Thread(target=ai_guncelle, daemon=True, name=f"ai-{takip_no}",
-                                     args=(takip_no, ai_cfg, maskeli_metin, olay_turu, tekrar_durumu, devam_durumu, acil_destek))
-                _ai_isler.append(t)
-                t.start()
+                _ai_baslat(ai_guncelle, takip_no, ai_cfg, maskeli_metin, olay_turu, tekrar_durumu, devam_durumu, acil_destek)
             return {"takip_no": takip_no, "analiz": analiz, "maskelenen": maskelenen, "oneri": oneri, "risk": rs}
         except sqlite3.IntegrityError as e:
             if "takip_no" not in str(e):
@@ -370,14 +368,68 @@ def ai_bekle(zaman_asimi: float = 60) -> None:
     _ai_isler[:] = [t for t in _ai_isler if t.is_alive()]
 
 
+def _ai_baslat(hedef, takip_no: str, *args) -> None:
+    t = threading.Thread(target=hedef, daemon=True, name=f"ai-{takip_no}", args=(takip_no, *args))
+    _ai_isler.append(t)
+    t.start()
+
+
+def _ai_sor(cfg: dict, metin: str, olay_turu: str, tekrar: str, devam: str, acil: str):
+    """Arka plandaki yapay zekâ çağrısı. Yalnız kota geçici dolduysa bekleyip yeniden dener; diğer hatalarda beklemez."""
+    for bekle in (*(AI_KOTA_BEKLEME_SN if AI_ARKA_PLAN else ()), None):
+        sonuc = llm_analiz.analiz_et(metin, olay_turu=olay_turu, tekrar_durumu=tekrar, devam_durumu=devam,
+                                     acil_destek=acil, cfg=cfg)
+        if sonuc is not None or bekle is None or not llm_analiz.son_cagri_kotaya_takildi() or llm_analiz.ZORLA_KAPALI:
+            return sonuc
+        time.sleep(bekle)
+    return None
+
+
+def ai_ek_guncelle(takip_no: str, cfg: dict, ek: str, olay_turu: str, tekrar: str, devam: str, acil: str) -> None:
+    """v3.29: ek bilgi de yapay zekâya sorulur. Sonuç risk puanını yalnız YÜKSELTEBİLİR; karantinaya hiç almaz."""
+    try:
+        with baglanti() as conn:
+            r = conn.execute("SELECT aciklama FROM bildirimler WHERE takip_no = ?", (takip_no,)).fetchone()
+        if r is None:
+            return
+        sonuc = _ai_sor(cfg, llm_analiz.ek_bilgi_metni(ek, r["aciklama"]),
+                        olay_turu, tekrar, devam, acil)
+        son_hata = llm_analiz.durum_ozeti()["son_hata"]
+        with baglanti() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            r = conn.execute("SELECT risk_puani, spam_durumu, spam_nedeni, ai_kaynagi FROM bildirimler WHERE takip_no = ?",
+                             (takip_no,)).fetchone()
+            if r is None:
+                return
+            if sonuc is None:
+                _islem(conn, takip_no, "Yapay zekâ çağrısı başarısız", son_hata or "Yanıt alınamadı; yerel analiz geçerli",
+                       "Yapay zekâ servisi")
+                return
+            if sonuc.spam:
+                return
+            rs = risk.analiz_et(ek, olay_turu=olay_turu, tekrar_durumu=tekrar, devam_durumu=devam, acil_destek=acil, llm=sonuc)
+            eski = int(r["risk_puani"] or 0)
+            if rs.puan > eski:
+                kaynak = r["ai_kaynagi"] if r["ai_kaynagi"] == AI_BEKLIYOR else sonuc.kaynak
+                conn.execute("UPDATE bildirimler SET risk_puani = ?, ai_ozet = ?, ai_kaynagi = ? WHERE takip_no = ?",
+                             (rs.puan, rs.ozet, kaynak, takip_no))
+                _islem(conn, takip_no, "Risk puanı güncellendi", f"{eski or '—'} → {rs.puan}/10", "Yapay zekâ servisi")
+            if r["spam_durumu"] == "karantina" and r["spam_nedeni"] != risk.SPAM_NEDENI_YETKILI:
+                conn.execute("UPDATE bildirimler SET spam_durumu = 'serbest' WHERE takip_no = ?", (takip_no,))
+                _islem(conn, takip_no, "Karantinadan çıkarıldı (otomatik)", "Ek bilgiyle anlamlı içerik geldi",
+                       "Yapay zekâ servisi")
+    except Exception:  # arka plan işi asla uygulamayı etkilemez; ek bilgi zaten kayıtlıdır
+        pass
+
+
 def ai_guncelle(takip_no: str, cfg: dict, maskeli: str, olay_turu: str, tekrar: str, devam: str, acil: str) -> None:
     """Arka plan: LLM sonucunu kayda işler. Yetkili kişi karantina durumunu elle değiştirdiyse ona dokunmaz."""
     try:
-        sonuc = llm_analiz.analiz_et(maskeli, olay_turu=olay_turu, tekrar_durumu=tekrar, devam_durumu=devam,
-                                     acil_destek=acil, cfg=cfg)
+        sonuc = _ai_sor(cfg, maskeli, olay_turu, tekrar, devam, acil)
         son_hata = llm_analiz.durum_ozeti()["son_hata"]
         with baglanti() as conn:
-            r = conn.execute("SELECT spam_durumu, spam_nedeni, ai_kaynagi FROM bildirimler WHERE takip_no = ?",
+            conn.execute("BEGIN IMMEDIATE")     # bu sırada gelen ek bilgi okunan puanı değiştirmesin
+            r = conn.execute("SELECT risk_puani, ai_ozet, spam_durumu, spam_nedeni, ai_kaynagi FROM bildirimler WHERE takip_no = ?",
                              (takip_no,)).fetchone()
             if r is None or r["ai_kaynagi"] != AI_BEKLIYOR:
                 return
@@ -391,6 +443,12 @@ def ai_guncelle(takip_no: str, cfg: dict, maskeli: str, olay_turu: str, tekrar: 
             elle = r["spam_durumu"] == "serbest" or (r["spam_durumu"] == "karantina" and r["spam_nedeni"] == risk.SPAM_NEDENI_YETKILI)
             spam_d = r["spam_durumu"] if elle else ("karantina" if rs.spam else "")
             spam_n = r["spam_nedeni"] if elle else rs.spam_nedeni
+            # Öğrenci bu arada ek bilgi yazdıysa ilk metnin sonucu, ek bilginin yükselttiği puanı düşüremez.
+            if conn.execute("SELECT 1 FROM ek_bilgiler WHERE takip_no = ? LIMIT 1", (takip_no,)).fetchone():
+                if int(r["risk_puani"] or 0) > rs.puan:
+                    rs.puan, rs.ozet = int(r["risk_puani"]), r["ai_ozet"]
+                if not elle and r["spam_durumu"] != "karantina":
+                    spam_d, spam_n = r["spam_durumu"], r["spam_nedeni"]
             conn.execute("UPDATE bildirimler SET risk_puani = ?, ai_ozet = ?, spam_durumu = ?, spam_nedeni = ?, ai_kaynagi = ? "
                          "WHERE takip_no = ?", (rs.puan, rs.ozet, spam_d, spam_n, sonuc.kaynak, takip_no))
             _islem(conn, takip_no, "Risk puanı güncellendi", f"{rs.puan}/10 · {sonuc.kaynak}", "Yapay zekâ servisi")
@@ -1130,6 +1188,13 @@ def ek_bilgi_ekle(girdi: str, metin: str) -> dict:
                          "WHERE takip_no = ?", (yeni_oneri.seviye, yeni_oneri.gerekce_metni, yeni_oneri.surum, kod))
             _islem(conn, kod, "Öncelik önerisi güncellendi",
                    f"{r['oncelik_onerisi'] or '—'} → {yeni_oneri.seviye}", "Kural tabanlı öneri", zaman)
+    ai_cfg = llm_analiz.yapilandirma()
+    if ai_cfg:
+        ek_args = (ai_cfg, maskeli, r["olay_turu"], r["tekrar_durumu"], r["devam_durumu"], r["acil_destek"])
+        if AI_ARKA_PLAN:
+            _ai_baslat(ai_ek_guncelle, kod, *ek_args)
+        else:
+            ai_ek_guncelle(kod, *ek_args)
     return {"adet": adet + 1, "kalan_hak": MAKS_EK_SAYISI - adet - 1, "oncelik": analiz.oncelik,
             "maskelenen": maskelenen}
 

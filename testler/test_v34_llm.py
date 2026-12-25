@@ -361,7 +361,7 @@ def test_varsayilan_saglayici_groq(monkeypatch):
     monkeypatch.delenv("GUVENLI_OKUL_AI_SAGLAYICI", raising=False)
     monkeypatch.setenv("GUVENLI_OKUL_AI_ANAHTAR", "gsk_SENTETIKANAHTAR123")
     c = llm.yapilandirma()
-    assert c["saglayici"] == "groq" and c["model"] == "llama-3.3-70b-versatile"
+    assert c["saglayici"] == "groq" and c["model"] == "openai/gpt-oss-120b"
 
 
 def test_groq_istegi_biçimi_ve_kullanici_araci(monkeypatch):

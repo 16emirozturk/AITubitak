@@ -190,13 +190,17 @@ amaçla kullanılmaz. Otomatik sinyal yalnızca inceleme sırasına yardımcıd�
 
 **Hukuki sebep:** {hukuki}
 
-**Aktarım:** Veriler yetkili okul personeli dışında paylaşılmaz. Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular ABD'dedir. Yapay zekâ analizi açıksa yalnızca maskelenmiş metin ve dört form cevabı yurt dışındaki yapay zekâ servisinde (Groq) işlenir.
+**Aktarım:** Veriler yetkili okul personeli dışında paylaşılmaz. Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular ABD'dedir. Yapay zekâ analizi açıksa yalnızca maskelenmiş metin (sonradan eklenen bilgi dahil) ve dört form cevabı yurt dışındaki yapay zekâ servisinde (Groq) işlenir.{github_yedegi}
 
 **Saklama ve imha:** Bildirimler, inceleme notları, ek bilgiler, önleyici çalışmalar ve denetim geçmişi için 180/360 gün sonunda otomatik silme uygulanmaz. Veriler süre dolduğu için silinmez. Mevzuata uygun saklama-imha politikası, veri sorumlusu ve hukuk danışmanı tarafından ayrıca belirlenmelidir.
 
 **Haklarınız:** KVKK m.11 kapsamındaki haklar için yukarıdaki adrese başvurabilirsiniz. Anonim bildirimlerde bildirimi
 size bağlamak mümkün olmadığından bazı haklar (erişim, düzeltme) teknik olarak kullanılamayabilir.
 """
+
+# Yalnız şifreli uzak yedek gerçekten açıksa (Secrets [yedek]) metne eklenir.
+GITHUB_YEDEGI = (" Kayıtların şifreli bir yedeği, proje ekibinin GitHub'daki özel deposunda saklanır; GitHub sunucuları "
+                 "yurt dışındadır.")
 
 _VARSAYILAN_KVKK = {
     "sorumlu": "",
@@ -228,11 +232,12 @@ def veri_sorumlusu_tanimli_mi() -> bool:
 
 
 def aydinlatma_metni() -> tuple[str, bool]:
+    import uzak_yedek
     ayar, tamam = _kvkk_ayarlari()
-    return _AYDINLATMA_SABLON.format(**ayar), tamam
+    return _AYDINLATMA_SABLON.format(**ayar, github_yedegi=GITHUB_YEDEGI if uzak_yedek.etkin_mi() else ""), tamam
 
 
-AYDINLATMA = _AYDINLATMA_SABLON.format(**_VARSAYILAN_KVKK)     # geriye dönük uyumluluk (testler/içe aktarma)
+AYDINLATMA = _AYDINLATMA_SABLON.format(**_VARSAYILAN_KVKK, github_yedegi="")     # geriye dönük uyumluluk (testler/içe aktarma)
 
 ENVANTER = (
     ("Olay açıklaması (maskelenmiş)", "Bildirimi incelemek", "Bildirim gönderildiğinde", "Süre dolumuyla otomatik silinmez",

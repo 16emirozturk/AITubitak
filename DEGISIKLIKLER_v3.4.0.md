@@ -242,3 +242,20 @@ v3.26.2'deki yük düzeltmelerini de içerir.
 - **Ortak cihaz:** sorgulanan takip kodu sayfadan çıkınca silinir; çıkışta üretilen parola, kurulum anahtarı ve hazır yedek de silinir.
 - Bildirim metni uzunluğu (3000) sunucuda da denetlenir; olmayan hesapla giriş denemesi aynı sürede yanıtlanır; ölçüm kutularında yazı kesilmez; tablolardaki eksik çeviriler tamamlandı.
 - **Dil:** yalnız bir hata veya uyarı çıkınca görünen yaklaşık 100 mesaj da 6 dile çevrildi (oturum kapanması, telefon kodu, hesap uyarıları, yedek hataları, takip kodu notu). Yeni bir test, çevrilmemiş ekran mesajı eklenirse hata verir. Secrets/GitHub kurulum hataları Türkçe kalır; bunları yalnız siteyi kuran görür.
+
+## v3.29.0
+Dış denetim listesindeki 26 madde koda karşı doğrulandı; düşük riskli olanlar düzeltildi.
+- **Yapay zekâ modeli:** Groq, `llama-3.3-70b-versatile` ve `llama-3.1-8b-instant` modellerini 16.08.2026'da ücretsiz hesaplara kapattı. Varsayılan artık `openai/gpt-oss-120b`; yedekler `openai/gpt-oss-20b` ve `qwen/qwen3.8-27b`. Secrets'ta kapanmış bir model yazılı kalsa da kullanılmaz. "Model kapatıldı" (HTTP 400) hatası eskiden denemeyi durduruyordu; artık sıradaki model denenir.
+- **Kota:** ücretsiz hesapta model başına dakikada 10, günde 100 istek sınırı var. Sınır geçici dolarsa istek arka planda 65, 130 ve 260 saniye sonra yeniden denenir. Kota dolması yedek modeli kalıcı yapmaz ve devre kesiciyi tetiklemez.
+- **Kısa bildirim:** kısa olmak artık tek başına karantina nedeni değil. Latin harfli olmayan metin "rastgele tuş" sayılmaz.
+- **Sözlük (2.1):** olmuş olayı anlatan ifadeler (dövdüler, vurdular, lakap taktılar, dışladılar, tehdit etti...) ve yeni "fiziksel" kategorisi.
+- **Deyimler:** "bomba gibi", "bıçak gibi soğuk", "bıçak sırtı", "silah arkadaşı", "zorlanıyorum" alarm vermez; cümlede başka tehlike sözü varsa yine yakalanır.
+- **Yabancı dil:** Türkçe görünmeyen metin en az 4 puan alır ve "insan incelemesi gerekir" notu düşer. Tahmin kabadır.
+- **Ek bilgi yapay zekâya da gider;** puanı yalnız yükseltebilir. Geç gelen ilk analiz, ek bilginin yükselttiği puanı artık düşüremez.
+- **Acil bildirim:** Yönetici/öğretmen hangi sayfada olursa olsun incelenmemiş acil bildirimi görür (dakikada bir yenilenir, yalnız adet; oturum süresini uzatmaz). Siteye giriş yapılmamışsa yine kimse uyarılmaz. Bildirim formu sitenin 7/24 izlenmediğini söyler.
+- **Özet sayacı:** Kırmızı/Turuncu yanında risk puanı 7+ kayıtları da sayar ("Acil / Öncelikli" sekmesiyle aynı liste).
+- **Metinler:** Kurucu girişindeki "ayrıntılarını göremez" cümlesi düzeltildi; aydınlatma metni ek bilgiyi ve (açıksa) şifreli GitHub yedeğini yazar.
+- **Menü:** giriş yapmamış ziyaretçi kilitli sayfaları görmez.
+- Veritabanı şema numarası değişmedi (6): v3.28.0'a geri dönülürse aynı yedekler açılır.
+- Gerçek Groq servisiyle denenmedi (testlerde ağ sahtedir). Yükledikten sonra "Yapay zekâ bağlantısını test et" düğmesiyle bakılmalı.
+- Test: testler/test_v329_dis_denetim.py.

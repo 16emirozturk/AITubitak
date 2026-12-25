@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -21,10 +22,14 @@ from dataclasses import dataclass
 import isim_maskeleme
 
 SAGLAYICILAR = {   # varsayılan sağlayıcı: groq
-    "groq": {"model": "llama-3.3-70b-versatile"},
+    "groq": {"model": "openai/gpt-oss-120b"},
     "gemini": {"model": "gemini-2.5-flash"},
 }
 VARSAYILAN_SAGLAYICI = "groq"
+# Groq'un ücretsiz hesaplara kapattığı modeller (console.groq.com/docs/deprecations, 2026-12-25'te bakıldı).
+# Secrets'ta bunlardan biri yazılı kalmışsa varsayılan model kullanılır.
+KAPANAN_MODELLER = frozenset({"llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it", "qwen/qwen3-32b",
+                              "qwen/qwen3.6-27b", "meta-llama/llama-4-scout-17b-16e-instruct"})
 UA = "GuvenliOkul/3.7 (school-safety-app)"   # Cloudflare arkasındaki servisler python-urllib kullanıcı aracısını engelleyebilir
 ZAMAN_ASIMI_SN = 25      # tek deneme (analiz arka planda çalışır, öğrenci beklemez)
 TOPLAM_BUTCE_SN = 90     # bir bildirim için tüm model denemeleri
@@ -86,7 +91,10 @@ def yapilandirma() -> dict | None:
     anahtar = ayar["api_anahtari"].strip()
     if s not in SAGLAYICILAR or len(anahtar) < 10 or anahtar.lower().startswith(("buraya", "your", "ornek", "örnek")):
         return None
-    return {"saglayici": s, "api_anahtari": anahtar, "model": ayar["model"].strip() or SAGLAYICILAR[s]["model"]}
+    model = ayar["model"].strip()
+    if not model or model in KAPANAN_MODELLER:
+        model = SAGLAYICILAR[s]["model"]
+    return {"saglayici": s, "api_anahtari": anahtar, "model": model}
 
 
 def etkin_mi() -> bool:
@@ -108,7 +116,7 @@ def _gemini_ayar(model: str) -> dict:
 
 
 YEDEK_MODELLER = {"gemini": ("gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest"),
-                  "groq": ("llama-3.1-8b-instant", "openai/gpt-oss-20b", "gemma2-9b-it")}
+                  "groq": ("openai/gpt-oss-20b", "qwen/qwen3.8-27b")}
 _tercih = {}   # çalışan modelin adı (uygulama yeniden başlayana kadar ilk o denenir)
 _GUVENLIK_AYARI = [{"category": c, "threshold": "BLOCK_NONE"} for c in (
     "HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT",
@@ -125,7 +133,26 @@ def _gecici_hata(e: Exception) -> bool:
     """Başka bir model denemeye değer hatalar: zaman aşımı, model yok, aşırı yük, kota, sunucu hatası."""
     m = str(e)
     return isinstance(e, (TimeoutError, OSError)) or "timed out" in m or any(f"HTTP {k}" in m for k in (404, 429, 500, 502, 503, 504)) \
-        or "içerik döndürmedi" in m
+        or "içerik döndürmedi" in m or _modele_ozgu_hata(m)
+
+
+def _modele_ozgu_hata(m: str) -> bool:
+    """Yalnız bu modeli ilgilendiren 400/403/413 hataları (model kapatılmış, JSON üretemedi, istek bu modele büyük).
+    Anahtar hatası (401) buraya girmez: onda diğer modelleri denemek anlamsızdır."""
+    return any(f"HTTP {k}" in m for k in (400, 403, 413)) and any(x in m.lower() for x in ("model", "json", "too large"))
+
+
+_yerel = threading.local()    # aynı anda çalışan arka plan işleri birbirinin sonucunu okumasın
+
+
+def son_cagri_kotaya_takildi() -> bool:
+    """Bu iş parçacığındaki son analiz_et çağrısı kota (429) yüzünden mi sonuçsuz kaldı?"""
+    return bool(getattr(_yerel, "kota", False))
+
+
+def kota_hatasi_mi(hata: str) -> bool:
+    """Kota geçici olarak dolmuş (429): biraz bekleyip yeniden denemek işe yarar."""
+    return "HTTP 429" in (hata or "")
 
 
 def _gemini_cagri(cfg: dict, model: str, kullanici: str, sistem: str | None = None) -> str:
@@ -143,12 +170,14 @@ def _gemini_cagri(cfg: dict, model: str, kullanici: str, sistem: str | None = No
 
 
 def _groq_cagri(cfg: dict, model: str, kullanici: str, sistem: str | None = None) -> str:
+    govde = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
+             "messages": [{"role": "system", "content": sistem or SISTEM_YONERGESI},
+                          {"role": "user", "content": kullanici}]}
+    if model.startswith("openai/gpt-oss"):     # düşünen model: kısa düşünsün, düşünme metni yanıta karışmasın
+        govde.update(reasoning_effort="low", include_reasoning=False, max_completion_tokens=2048 if sistem else 1024)
     y = _http_cagri("https://api.groq.com/openai/v1/chat/completions",
                     {"Content-Type": "application/json", "Authorization": f"Bearer {cfg['api_anahtari']}"},
-                    {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
-                     "messages": [{"role": "system", "content": sistem or SISTEM_YONERGESI},
-                                  {"role": "user", "content": kullanici}]},
-                    ZAMAN_ASIMI_SN)
+                    govde, ZAMAN_ASIMI_SN)
     return y["choices"][0]["message"]["content"]
 
 
@@ -156,6 +185,11 @@ def _kullanici_metni(metin: str, olay_turu: str, tekrar: str, devam: str, acil: 
     metin = (metin or "").replace("<", "‹").replace(">", "›")      # metin, <bildirim> sınırını kapatamasın
     return (f"Olay türü: {olay_turu or '-'}\nTekrar: {tekrar or '-'}\nDevam ediyor mu: {devam or '-'}\n"
             f"Acil yetişkin desteği istendi mi: {acil or '-'}\n<bildirim>\n{metin[:MAKS_METIN]}\n</bildirim>")
+
+
+def ek_bilgi_metni(ek: str, ilk_metin: str) -> str:
+    """Ek bilgi başta durur: MAKS_METIN sınırında kesilen kısım ilk (zaten değerlendirilmiş) metin olur."""
+    return f"Öğrencinin sonradan eklediği bilgi: {ek}\n\nİlk bildirim: {ilk_metin}"
 
 
 def _http_cagri(url: str, basliklar: dict, govde: dict, zaman_asimi: float) -> dict:
@@ -241,6 +275,7 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
               acil_destek: str = "", cfg: dict | None = None) -> LlmSonuc | None:
     """LLM analizi; herhangi bir sorunda None (çağıran yerel kurallara döner). Asla istisna fırlatmaz.
     cfg verilirse (arka plan iş parçacığı için) st.secrets'a tekrar bakılmaz."""
+    _yerel.kota = False
     cfg = cfg or yapilandirma()
     if not cfg or not (maskeli_metin or "").strip():
         return None
@@ -260,7 +295,7 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
     _cagri_zamanlari.append(simdi)
     kullanici = _kullanici_metni(gonderilecek, olay_turu, tekrar_durumu, devam_durumu, acil_destek)
     _durum["son_hata"] = ""
-    sonuc = None
+    sonuc, kota_doldu = None, False
     modeller = model_zinciri(cfg)
     bitis = time.time() + TOPLAM_BUTCE_SN
     for model in modeller:
@@ -272,16 +307,20 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
             if sonuc is None:
                 _durum["son_hata"] = f"{model}: yanıt beklenen JSON biçiminde değil: " + _temizle(icerik, cfg["api_anahtari"])[:80]
                 continue
-            _tercih[cfg["saglayici"]] = model
+            if not kota_doldu:      # kota geçicidir: yedek model kalıcı tercih yapılmaz
+                _tercih[cfg["saglayici"]] = model
             break
         except Exception as e:  # ağ, kota, anahtar, biçim: hiçbiri uygulamayı düşürmez
             _durum["son_hata"] = _temizle(f"{model}: {type(e).__name__}: {e}", cfg["api_anahtari"])
+            kota_doldu = kota_doldu or kota_hatasi_mi(str(e))
             if not _gecici_hata(e):   # anahtar/yetki hatasında diğer modelleri denemek anlamsız
                 break
     if sonuc is None:
+        _yerel.kota = kota_doldu
         if not _durum["son_hata"]:
             _durum["son_hata"] = "Yanıt beklenen JSON biçiminde değil."
-        _durum["hata"] += 1
+        if not kota_doldu:          # kota dolması arıza değildir; db.ai_guncelle bekleyip yeniden dener
+            _durum["hata"] += 1
         if _durum["hata"] >= _HATA_ESIGI:
             _durum["engel_bitis"] = time.time() + _BEKLEME_SN
             _durum["hata"] = 0
@@ -312,7 +351,7 @@ def baglanti_testi() -> tuple[bool, str]:
             satirlar.append(f"✓ Anahtar geçerli, ağ erişimi var ({time.time() - t0:.1f} sn). Erişilebilir modeller: "
                             + (", ".join(liste[:6]) or "yok"))
             zincir = [m for m in zincir if (m in liste or cfg["saglayici"] == "gemini")] or zincir
-            zincir = list(dict.fromkeys(zincir + [m for m in liste if "llama" in m or "flash" in m][:3]))
+            zincir = list(dict.fromkeys(zincir + [m for m in liste if "gpt-oss" in m or "flash" in m][:3]))
         except Exception as e:
             satirlar.append("✗ Model listesi alınamadı: " + _temizle(f"{type(e).__name__}: {e}", cfg["api_anahtari"])
                             + f" ({time.time() - t0:.1f} sn)")

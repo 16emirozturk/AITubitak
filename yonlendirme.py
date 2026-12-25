@@ -48,7 +48,7 @@ T_G_KENDINE_ZARAR = ("Metinde kendine zarar sinyali var; şiddet veya silah siny
 # hakaret_tespiti.SOZLUK "acil" kategorisindeki ifadelerden kendine zarar olanlar (geri kalanı silah/bomba).
 KENDINE_ZARAR_IFADELERI = frozenset({
     "intihar", "kendimi öldür", "kendime zarar", "ölmek istiyorum", "yaşamak istemiyorum",
-    "kendini öldür", "kendine zarar", "bileğini kes",
+    "kendini öldür", "kendine zarar", "bileğini kes", "kendimi kes", "canıma kıy", "bileğimi kes",
 })
 
 

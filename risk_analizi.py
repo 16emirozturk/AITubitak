@@ -17,20 +17,24 @@ from dataclasses import dataclass, field
 
 import hakaret_tespiti as ht
 
-KURAL_SURUMU = "risk-1.0"
+KURAL_SURUMU = "risk-1.1"
 
 SPAM_NEDENI_YETKILI = "Yetkili tarafından karantinaya alındı."
 
 # (ifade, puan). Eşleştirme hakaret_tespiti ile aynı katlama (ı→i, ş→s ...) üzerinden yapılır.
 _KRITIK = ("intihar", "kendimi old", "kendime zarar", "yasamak istemiyorum", "olmek istiyorum", "bicak", "silah",
            "bomba", "kendini old", "bilegini kes")
-_YUKSEK = ("tehdit", "doverim", "dovecek", "doveceg", "dayak", "oldurece", "oldurur", "santaj", "ifsa", "rezil",
-           "taciz", "zorla", "sapik", "korkuyorum", "korkutuyor")
+_YUKSEK = ("tehdit", "doverim", "dovecek", "doveceg", "dovdu", "dovuyor", "dovmus", "doverler", "dovulu", "dovuldu", "dayak",
+           "bogazimi sik", "harac", "taciz", "paramizi ald", "parami aliyor", "parami aldilar", "oldurece", "oldurur", "santaj", "ifsa", "rezil",
+           "zorla", "sapik", "korkuyorum", "korkutuyor")
 _ORTA = ("zorbalik", "alay", "hakaret", "disla", "asagila", "yardim", "acil", "her gun", "surekli", "israrla",
-         "itti", "vurdu", "tekme", "yalniz birak", "kimse konusmuyor", "mesaj atiyor", "paylasti")
+         "itti", "vurdu", "tekme", "yalniz birak", "kimse konusmuyor", "mesaj atiyor", "paylasti",
+         "vuruyor", "itiyor", "itekle", "tokat at", "tokatla", "yumruk at", "yumrukla", "sacimi cek", "tukur", "celme",
+         "ustume yuru", "uzerime yuru", "kilitledi", "lakap tak", "isim tak", "dalga gec", "kufur", "kufret", "sovdu", "sovuyor",
+         "calmis", "caldilar", "caliyor")
 
 _SPAM_KELIMELER = re.compile(
-    r"\b(test|testtir|deneme|denemedir|denemesi|asdf\w*|qwer\w*|zxcv\w*|lorem|ipsum|sdfg\w*|abc+|xyz|jj+|haha+|"
+    r"\b(test(?!\s+(?:kitab|çöz|sınav|sonu))|testtir|deneme(?!\s+sınav)|denemedir|denemesi|asdf\w*|qwer\w*|zxcv\w*|lorem|ipsum|sdfg\w*|abc+|xyz|jj+|haha+|"
     r"ahah+|hehe+|kkk+|spam\w*)\b", re.I)
 _SADECE_ANLAMSIZ = re.compile(r"^[\W\d_]*$")
 _DIKEY_KLAVYE = ("asdf", "qwer", "zxcv", "sdfg", "dfgh", "wert", "hjkl", "poiu")
@@ -47,6 +51,28 @@ class RiskAnalizi:
     spam_nedeni: str = ""
     surum: str = KURAL_SURUMU
     kaynak: str = "yerel"   # "yerel" (kural tabanlı) veya "<saglayici>:<model>" (LLM)
+
+
+NEDEN_YABANCI = "Metin Türkçe görünmüyor; sözlük yalnızca Türkçedir, insan incelemesi gerekir"
+_YABANCI_SOZCUK = frozenset((
+    "the and they them he she his her me my is are was were you every after school hit with not that this at in has have a knife gun "      # İngilizce
+    "ich mich mir und der die das sie er ist nicht mein meine haben hat wird von mit schule jeden "                     # Almanca
+    "je moi mon ma les des est il elle ils pas dans avec tous jours une ecole mes sont m'a m'ont "                      # Fransızca
+    "yo mi el la los las es en con por que todos dias escuela una muy ellos han "                                       # İspanyolca
+    "meni mene menim mənə məni mənim və edir edirler edirlər deyir deyirler deyirlər döyür döyürlər vururlar "         # Azerbaycanca
+    "hər gün məktəbdə").split()) - {"gün", "mi", "o"}
+
+
+def yabanci_metin_mi(metin: str) -> bool:
+    """Kaba tahmin: harflerin çoğu Latin değilse, 'ə' geçiyorsa ya da sık kullanılan en az iki yabancı sözcük varsa True."""
+    harfler = [c for c in metin if c.isalpha()]
+    if not harfler:
+        return False
+    if sum(ord(c) > 0x24F for c in harfler) * 2 > len(harfler) or "ə" in metin.lower():
+        return True
+    sozcuk = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", metin.replace("’", "'").lower())
+    yabanci = sum(s in _YABANCI_SOZCUK for s in sozcuk)
+    return yabanci >= 2 and yabanci * 5 >= len(sozcuk)
 
 
 def _say(katli: str, ifadeler) -> list[str]:
@@ -100,13 +126,12 @@ def _spam_mi(metin: str, katli: str, *, olay_turu: str, tekrar_durumu: str, deva
         return True, "Metin aynı karakterlerin tekrarından oluşuyor."
     if len(sozcukler) == 1 and len(sozcukler[0]) >= 5:
         s = sozcukler[0].lower()
-        if any(k in s for k in _DIKEY_KLAVYE) or not re.search(r"[aeıioöuü]", s):
+        if any(k in s for k in _DIKEY_KLAVYE) or (re.fullmatch(r"[a-z]+", ht._katla(s)) and not re.search(r"[aeiou]", ht._katla(s))):
             return True, "Metin rastgele tuş vuruşlarına benziyor."
     eslesen = _SPAM_KELIMELER.findall(temiz)
     if eslesen and len(sozcukler) <= 8:
         return True, "Metin test veya deneme ifadesi içeriyor."
-    if len(sozcukler) <= 2 and len(temiz) < 16:
-        return True, "Metin çok kısa; açıklayıcı bilgi içermiyor."
+    # v3.29: kısa olmak tek başına spam nedeni DEĞİLDİR ("Beni dövdüler" karantinada kalıyordu).
     return False, ""
 
 
@@ -114,7 +139,7 @@ def analiz_et(metin: str, *, olay_turu: str = "", tekrar_durumu: str = "", devam
               acil_destek: str = "", ht_analiz: ht.Analiz | None = None, llm=None) -> RiskAnalizi:
     """Metin ve form bilgilerinden risk puanı (1-10), kısa özet ve spam değerlendirmesi üretir."""
     ht_analiz = ht_analiz or ht.analiz_et(metin or "")
-    katli = ht._katla(metin or "")
+    katli = ht.deyimleri_cikar(ht._katla(metin or ""))
     r = RiskAnalizi()
     puan = 1.0
 
@@ -153,6 +178,10 @@ def analiz_et(metin: str, *, olay_turu: str = "", tekrar_durumu: str = "", devam
     if "Emin değilim" in (devam_durumu, acil_destek) and puan < 4:
         puan = 4   # belirsizlik düşük risk sayılmaz
         r.nedenler.append("Belirsiz bilgi; düşük risk varsayılmadı")
+
+    if puan < 4 and yabanci_metin_mi(metin or ""):
+        puan = 4   # sözlük yalnız Türkçedir: okunamayan metin düşük risk sayılmaz
+        r.nedenler.append(NEDEN_YABANCI)
 
     r.puan = int(max(1, min(10, round(puan + 1e-9))))
     risk_var = bool(kritik or yuksek or orta or ht_analiz.sinyal_var)   # yalnızca METİN işaretleri

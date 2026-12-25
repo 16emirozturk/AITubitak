@@ -59,7 +59,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.28.0"
+APP_SURUMU = "3.29.0"
 ss = st.session_state
 
 
@@ -448,7 +448,6 @@ DURUM_SINIF = {"İnceleme bekliyor": "status-waiting", "İnceleniyor": "status-a
                "Takip gerekiyor": "status-followup", "Sonuçlandırıldı": "status-done"}
 ONCELIK_SINIF = {"Sinyal yok": "prio-none", "Düşük": "prio-low", "Orta": "prio-mid",
                  "Yüksek": "prio-high", "Acil": "prio-urgent"}
-YUKSEK_SEVIYELER = ("Kırmızı", "Turuncu")
 
 
 def seviye_pill(seviye: str) -> str:
@@ -470,20 +469,20 @@ def gecmis_ayrinti_cevir(ayrinti: str) -> str:
 def _gunluk_ozet(kayitlar: list[dict]) -> None:
     bugun = datetime.now(db.TZ).date().isoformat()
     yeni = sum((k.get("olusturma_zamani") or "")[:10] == bugun for k in kayitlar)
-    kritik = [k for k in kayitlar if onc.etkin_oncelik(k) in YUKSEK_SEVIYELER and k.get("durum") != "Sonuçlandırıldı"]
+    kritik = risk.sekme_ayir(kayitlar)[0]      # "Acil / Öncelikli" sekmesiyle aynı liste: Kırmızı/Turuncu veya risk puanı 7+
     bekleyen = sum(k.get("durum") == "İnceleme bekliyor" for k in kayitlar)
     geciken = sum(db.sla_gecikmis_mi(k, SLA_SAAT) for k in kayitlar)
     st.subheader(_tr("Günlük Durum Özeti"))
     c1,c2,c3,c4=st.columns(4)
     c1.metric(_tr("Bugünkü yeni bildirim"), yeni)
-    c2.metric(_tr("Açık Kırmızı/Turuncu"), len(kritik))
+    c2.metric(_tr("Açık acil/öncelikli"), len(kritik))
     c3.metric(_tr("İnceleme bekleyen"), bekleyen)
     c4.metric(_tr(f"{SLA_SAAT} saati aşan bekleyen"), geciken)
     if kritik:
-        acil_var=any(onc.etkin_oncelik(k)=="Kırmızı" for k in kritik)
+        acil_var=any(onc.etkin_oncelik(k)=="Kırmızı" or risk.kayit_risk(k) >= KIRMIZI_ALARM_ESIGI for k in kritik)
         baslik="Acil öncelikli bildirim" if acil_var else "Yüksek öncelikli bildirim"
         st.markdown("<div class='emergency'><b>⚠ "+html.escape(_tr(baslik))+"</b> · "+
-                    str(len(kritik))+" "+html.escape(_tr("aktif Kırmızı/Turuncu öncelikli kayıt var. Yetkili personel tarafından insan incelemesi gerekir."))+"</div>",
+                    str(len(kritik))+" "+html.escape(_tr("açık kayıt acil veya öncelikli (Kırmızı/Turuncu ya da risk puanı 7 ve üzeri). Yetkili personel tarafından insan incelemesi gerekir."))+"</div>",
                     unsafe_allow_html=True)
     if geciken:
         st.warning(_tr("İlk inceleme süresi 24 saati aşan kayıtlar var. Bu yalnızca takip uyarısıdır; acil müdahale hizmeti değildir."))
@@ -590,6 +589,10 @@ def _bildirim_basari_karti(son: dict) -> None:
         c2.button("Kodumu not aldım", on_click=lambda: ss.update(son_bildirim=None), key="son_kapat")
 
 
+UYARI_7_24 = ("Bu site 7/24 izlenmez; bildirimin hemen görülmeyebilir. Şu an tehlikedeysen beklemeden 112'yi ara "
+              "veya bir yetişkine haber ver.")
+
+
 def sayfa_yeni_bildirim() -> None:
     baslik_blogu("BİLDİRİM", "Yeni bildirim",
                  "Kimliğini vermeden bildir. Ad, sınıf veya telefon istenmez.")
@@ -597,6 +600,8 @@ def sayfa_yeni_bildirim() -> None:
     if llm_analiz.etkin_mi():
         st.info("Bildirim metni, kişisel bilgileri (telefon, T.C. no, e-posta, IBAN) otomatik maskelendikten sonra risk analizi için harici bir yapay zekâ servisine gönderilir. Takip kodun, saatin ve cihaz bilgin gönderilmez. Metne kimliğini ele verecek bilgi yazma.")
         st.caption("Yazdığın kişi adları yapay zekâya giden kopyada gizlenir, ama bazıları kaçabilir. Okul görevlisi yazını aynen görür.")
+
+    st.warning(UYARI_7_24)
 
     jeton = _cihaz_jetonu()          # her çalışmada çağrılır (bileşen sayfada kalmalı)
     son = ss.get("son_bildirim")
@@ -739,6 +744,8 @@ def sayfa_sorgula() -> None:
         return
     if ozet["bekle_sn"] > 0:
         st.warning(f"Yeni ek bilgi için yaklaşık {ozet['bekle_sn']} saniye beklemen gerekiyor.")
+    if llm_analiz.etkin_mi():
+        st.caption("Yazdığın ek bilgi de bildirimin gibi kişisel bilgileri maskelenip yapay zekâ servisine gönderilir.")
     ss.setdefault("anon_ek_surumu", 0)
     with st.form("anon_ek_formu"):
         ek = st.text_area("Eklemek istediğin bilgi", max_chars=db.MAKS_EK_UZUNLUGU, height=110,
@@ -766,10 +773,11 @@ def _rol_giris_sayfasi(rol: str) -> None:
     etiket = _tr(etiket_kaynak)
     sayfa_adi = "Yönetici girişi" if rol == "yonetici" else "Kurucu girişi"
     sayfa = _tr(sayfa_adi)
-    aciklama = _tr(
-        "Bildirim inceleme, rehberlik yönlendirmeleri ve önleyici çalışmalar için yetkili giriş."
+    aciklama = (
+        _tr("Bildirim inceleme, rehberlik yönlendirmeleri ve önleyici çalışmalar için yetkili giriş.")
         if rol == "yonetici" else
-        "Proje raporlama, yönetim günlüğü ve yedekleme alanı. Kurucu hesabı bireysel bildirim ayrıntılarını göremez."
+        _tr("Proje raporlama, yönetim günlüğü ve yedekleme alanı.") + " "
+        + _tr("Kurucu ekranlarında bildirim metni gösterilmez; ancak Kurucu'nun aldığı yedek dosyası bildirimleri de içerir.")
     )
     st.markdown(
         f"<div class='hero'><h1>{html.escape(sayfa)}</h1>"
@@ -1073,16 +1081,14 @@ def _inceleme_formlari(k: dict) -> None:
 
 def _kayit_metrikleri(kayitlar: list[dict]) -> None:
     sayac = {d: sum(k["durum"] == d for k in kayitlar) for d in DURUMLAR}
-    seviye = {k["takip_no"]: onc.etkin_oncelik(k) for k in kayitlar}
-    acil = sum(seviye[k["takip_no"]] in YUKSEK_SEVIYELER and k["durum"] != "Sonuçlandırıldı"
-               and not risk.karantinada_mi(k) for k in kayitlar)
+    acil = len(risk.sekme_ayir(kayitlar)[0])
     gecikmis = sum(db.sla_gecikmis_mi(k, SLA_SAAT) for k in kayitlar)
     m1, m2, m3, m4, m5, m6, m7 = st.columns(7)
     m1.metric("Toplam kayıt", len(kayitlar))
     m2.metric("İlk inceleme", sayac["İnceleme bekliyor"])
     m3.metric("Aktif takip", sayac["İnceleniyor"] + sayac["Takip gerekiyor"])
     m4.metric("Sonuçlandırıldı", sayac["Sonuçlandırıldı"])
-    m5.metric("Açık Kırmızı/Turuncu", acil)
+    m5.metric("Açık acil/öncelikli", acil)
     m6.metric(f"{SLA_SAAT} saati aşan bekleyen", gecikmis)
     m7.metric("Filtrelenen veri (karantina)", sum(risk.karantinada_mi(k) for k in kayitlar))
 
@@ -1099,7 +1105,7 @@ def _risk_karti(k: dict) -> None:
         c1, c2 = st.columns([1, 3])
         c1.metric("Risk puanı", f"{puan}/10", help=_tr(etiket))
         with c2:
-            _bekliyor = k.get("ai_kaynagi") == db.AI_BEKLIYOR and db.gecen_saat(k["olusturma_zamani"]) < 0.1
+            _bekliyor = k.get("ai_kaynagi") == db.AI_BEKLIYOR and db.gecen_saat(k["olusturma_zamani"]) < 0.2
             _ai = k.get("ai_kaynagi") not in ("", None, db.AI_BEKLIYOR)
             st.markdown(f"**{_tr('AI Kısa Özeti') if _ai else _tr('Otomatik özet (kural tabanlı)')}**")
             guvenli_metin(k.get("ai_ozet") or analiz.ozet)
@@ -1279,6 +1285,25 @@ def _kirmizi_alarm(kayitlar: list[dict]) -> None:
         f"<div style='margin-top:4px;font-size:.92rem'>{kodlar}{ek}</div>"
         f"<div style='margin-top:4px;font-size:.85rem;opacity:.95'>{html.escape(_tr('Önce bu kayıtları insan değerlendirmesiyle inceleyin; gerekirse okul yönetimi ve acil yardım hatlarını devreye alın.'))}</div>"
         "</div>", unsafe_allow_html=True)
+
+
+@st.fragment(run_every=60)
+def _yeni_acil_seridi() -> None:
+    """v3.29: Yönetici/öğretmen hangi sayfada olursa olsun, henüz incelenmemiş acil bildirimi dakikada bir denetleyip gösterir.
+
+    Yalnız adet gösterir (metin ve takip kodu yok). Kendi kendine yenilenmesi oturum süresini UZATMAZ."""
+    if not ss.get("yonetici_giris") or ss.get("yonetici_rol") != "yonetici":
+        return
+    if time.time() - ss.son_etkinlik > OTURUM_ZAMAN_ASIMI_SN:
+        st.info(_tr("Uzun süredir işlem yapılmadı; yeni bildirimler artık burada gösterilmiyor. Sayfayı yenileyip yeniden giriş yapın."))
+        return
+    bekleyen = [k for k in risk.sekme_ayir(db.kayitlari_getir())[0] if k["durum"] == "İnceleme bekliyor"]
+    if not bekleyen:
+        return
+    st.error(f"🚨 {len(bekleyen)} " + _tr("acil veya öncelikli bildirim henüz incelenmedi."))
+    if ss.get("ana_menu") != "Bildirim inceleme" and st.button(_tr("İncelemeye git"), key="acil_serit_git", type="primary"):
+        sayfaya_git("Bildirim inceleme")
+        st.rerun()
 
 
 def sayfa_inceleme() -> None:
@@ -2496,6 +2521,10 @@ with st.sidebar:
     # Logo yeri: şimdilik bilerek boş bırakılır (okula özgü logo yok).
     st.markdown("<div class='sb-logo' aria-hidden='true'><div class='sb-logo-yer'></div></div>", unsafe_allow_html=True)
     for baslik, ogeler in NAV:
+        if not ss.yonetici_giris:      # ziyaretçi yalnız açabileceği sayfaları görür (giriş sayfaları görünür kalır)
+            ogeler = [o for o in ogeler if o[0] not in KORUMALI or o[0] == secili_sayfa]
+        if not ogeler:
+            continue
         st.markdown(f"<div class='nav-title'>{_tr(baslik)}</div>", unsafe_allow_html=True)
         for ad, ikon in ogeler:
             kilit = ad in KORUMALI and not guvenlik.sayfaya_erisim_var_mi(ss.get("yonetici_rol", ""), ad)
@@ -2532,6 +2561,8 @@ if db.ayar_getir("bakim_modu", "0") == "1":
         bakim_ekrani(db.ayar_getir("bakim_mesaji", ""), db.ayar_getir("bakim_donus", ""))
         st.stop()
 
+if ss.yonetici_giris and ss.get("yonetici_rol") == "yonetici":
+    _yeni_acil_seridi()
 SAYFALAR[secili_sayfa]()
 if secili_sayfa in ("Genel bakış", "Yeni bildirim", "Bildirim sorgula", "Yönetici girişi", "Kurucu girişi",
                     "İstatistikler", "Araştırma ve test"):

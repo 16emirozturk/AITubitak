@@ -14,7 +14,7 @@ v1'e göre iyileştirmeler
   rastlantısal eşleşmeler yakalanmaz.
 - Gizlemeye karşı dayanıklılık: harf tekrarı (aptaaal), ayraç (a.p.t.a.l), rakamla
   yazım (4ptal, ger1zekal1).
-- Kategori (hakaret / tehdit / dışlama / dijital / acil) ve öncelik sinyali.
+- Kategori (hakaret / fiziksel / tehdit / dışlama / dijital / acil) ve öncelik sinyali.
 - Bağlam uyarıları (aktarma, olumsuzlama, şaka) — eşleşmeyi silmez, insana not düşer.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-SURUM = "2.0"
+SURUM = "2.1"
 MAKS_METIN_UZUNLUGU = 10_000
 
 ONCELIKLER = ("Sinyal yok", "Düşük", "Orta", "Yüksek", "Acil")
@@ -39,7 +39,22 @@ SOZLUK: tuple[tuple[str, str, int], ...] = (
     ("hakaret", "şişko", 1), ("hakaret", "çirkin", 1),
     ("hakaret", "şerefsiz", 2), ("hakaret", "aşağılık", 2), ("hakaret", "iğrenç", 2),
     ("hakaret", "değersizsin", 2), ("hakaret", "hiçbir işe yaramazsın", 2),
+    # v3.29: olmuş olayı anlatan (geçmiş/şimdiki zamanlı) ifadeler
+    ("hakaret", "lakap tak", 2), ("hakaret", "isim tak", 1), ("hakaret", "alay ed", 2), ("hakaret", "alay et", 2),
+    ("hakaret", "dalga geç", 2), ("hakaret", "küfür ed", 2), ("hakaret", "küfür et", 2), ("hakaret", "küfret", 2),
+    # --- fiziksel şiddet (olmuş olay; tehdit değildir)
+    ("fiziksel", "dövdü", 3), ("fiziksel", "dövüyor", 3), ("fiziksel", "dövmüş", 3), ("fiziksel", "dövüldü", 3),
+    ("fiziksel", "döverler", 3), ("fiziksel", "dayak at", 3), ("fiziksel", "dayak ye", 3),
+    ("fiziksel", "bana vurdu", 3), ("fiziksel", "bana vuruyor", 3), ("fiziksel", "bize vurdu", 3),
+    ("fiziksel", "bize vuruyor", 3), ("fiziksel", "ona vurdu", 3), ("fiziksel", "ona vuruyor", 3), ("fiziksel", "vurdular", 3),
+    ("fiziksel", "vuruyorlar", 3), ("fiziksel", "tekme at", 3), ("fiziksel", "tekmele", 3),
+    ("fiziksel", "tokat at", 3), ("fiziksel", "tokatla", 3), ("fiziksel", "yumruk at", 3), ("fiziksel", "yumrukla", 3),
+    ("fiziksel", "itekle", 2), ("fiziksel", "ittiler", 2), ("fiziksel", "itiyorlar", 2), ("fiziksel", "beni itti", 2),
+    ("fiziksel", "saçımı çek", 3), ("fiziksel", "tükürdü", 2), ("fiziksel", "tükürüyor", 2),
+    ("fiziksel", "boğazımı sık", 3), ("fiziksel", "üstüme yürü", 2), ("fiziksel", "üzerime yürü", 2),
     # --- dışlama
+    ("dışlama", "dışladı", 2), ("dışlama", "dışlıyor", 2), ("dışlama", "dışlan", 2), ("dışlama", "yalnız bırak", 2),
+    ("dışlama", "kimse benimle", 2), ("dışlama", "benimle konuşmuyor", 2), ("dışlama", "oyuna almıyor", 2),
     ("dışlama", "kimse seninle", 2), ("dışlama", "kimse onunla", 2),
     ("dışlama", "seninle oynamayız", 2), ("dışlama", "seninle oynamayacağız", 2),
     ("dışlama", "onunla konuşma", 2), ("dışlama", "grubumuza alma", 2),
@@ -51,17 +66,24 @@ SOZLUK: tuple[tuple[str, str, int], ...] = (
     ("tehdit", "seni öldür", 3), ("tehdit", "seni bitir", 3), ("tehdit", "seni mahvet", 3),
     ("tehdit", "seni pişman ed", 3), ("tehdit", "hesap soracağım", 3),
     ("tehdit", "okul çıkışında gör", 3), ("tehdit", "çıkışta gör", 3),
-    ("tehdit", "çıkışta bekle", 3), ("tehdit", "tehdit ediyorum", 3),
+    ("tehdit", "çıkışta bekle", 3), ("tehdit", "tehdit ed", 3),
+    ("tehdit", "tehdit et", 3), ("tehdit", "şantaj", 3), ("tehdit", "haraç", 3),
+    ("tehdit", "paramı aldılar", 3), ("tehdit", "paramı alıyor", 3),
     # --- dijital zorbalık
     ("dijital", "ifşa ed", 3), ("dijital", "rezil ed", 3), ("dijital", "herkese gönder", 3),
     ("dijital", "fotoğrafını payla", 3), ("dijital", "fotoğrafını", 2),
     ("dijital", "gizlice çek", 3), ("dijital", "ekran görüntüsünü payla", 3),
+    ("dijital", "ifşa et", 3), ("dijital", "rezil et", 3), ("dijital", "fotoğrafımı payla", 3), ("dijital", "fotoğrafımı yay", 3),
+    ("dijital", "videomu payla", 3), ("dijital", "videomu yay", 3), ("dijital", "videomu çek", 3), ("dijital", "sahte hesap", 2),
     # --- acil: kendine zarar / silah-bıçak
     ("acil", "intihar", 4), ("acil", "kendimi öldür", 4), ("acil", "kendime zarar", 4),
     ("acil", "ölmek istiyorum", 4), ("acil", "yaşamak istemiyorum", 4),
     ("acil", "kendini öldür", 4), ("acil", "kendine zarar", 4), ("acil", "bileğini kes", 4),
     ("acil", "bıçak getir", 4), ("acil", "silah getir", 4), ("acil", "silahım var", 4),
     ("acil", "bıçağım var", 4), ("acil", "bomba koy", 4), ("acil", "bomba at", 4),
+    ("acil", "bıçak çek", 4), ("acil", "bıçak göster", 4), ("acil", "bıçakladı", 4), ("acil", "bıçakla saldır", 4),
+    ("acil", "bıçakla tehdit", 4), ("acil", "silah çek", 4), ("acil", "silah göster", 4),
+    ("acil", "kendimi kes", 4), ("acil", "canıma kıy", 4), ("acil", "bileğimi kes", 4),
 )
 
 # --------------------------------------------------------------- normalleştirme
@@ -81,6 +103,17 @@ def _katla(metin: str) -> str:
     metin = metin.translate(_TR_HARITA)
     metin = "".join(c for c in unicodedata.normalize("NFD", metin) if unicodedata.category(c) != "Mn")
     return re.sub(r"\s+", " ", metin).strip()
+
+
+# Tehlike anlatmayan yerleşik deyimler. Yalnız deyimin KENDİSİ çıkarılır; cümlede başka tehlike sözü varsa yine yakalanır.
+_DEYIMLER = re.compile(
+    r"(?<![a-z0-9])(?:bomba gibi(?! (?:patla|at|koy))|bicak gibi (?:kes(?:il|ti)|soguk|keskin|ayaz)\w*|bicak sirti\w*|"
+    r"agz\w* bicak ac\w*|silah arkadas\w*|zorlan\w*)")
+
+
+def deyimleri_cikar(katli: str) -> str:
+    """Katlanmış metinden "bomba gibi", "bıçak sırtı", "silah arkadaşı", "zorlandım" gibi sözleri siler."""
+    return re.sub(r"\s+", " ", _DEYIMLER.sub(" ", katli)).strip()
 
 
 def _tekrar_sadele(metin: str) -> str:
@@ -167,7 +200,7 @@ def analiz_et(metin: str) -> Analiz:
     if not metin or not metin.strip():
         return _BOS
     orijinal = metin[:MAKS_METIN_UZUNLUGU]
-    a = _katla(orijinal)
+    a = deyimleri_cikar(_katla(orijinal))
     b = _gizlemeyi_coz(a)
 
     bulunan: dict[tuple[str, str], Eslesme] = {}

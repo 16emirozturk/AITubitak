@@ -3320,3 +3320,11 @@ for _k, _ceviri in _V328.items():
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
 _SAYILI_KALIPLAR.update({_language: tuple((re.compile(_k), _ceviri[_i]) for _k, _ceviri in _V328_KALIP)
                          for _i, _language in enumerate(_V328_DIL)})
+
+
+# v3.29: dış denetim düzeltmeleri.
+from i18n_v329 import DILLER as _V329_DIL, METINLER as _V329
+for _k, _ceviri in _V329.items():
+    for _language, _v in zip(_V329_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+EXACT_ONLY.add("fiziksel")

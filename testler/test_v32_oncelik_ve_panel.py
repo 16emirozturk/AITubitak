@@ -153,7 +153,8 @@ def test_sla_24_saat(temiz_veritabani):
 
 def test_istatistik_demo_ve_seviye(temiz_veritabani):
     _ekle(demo=True)
-    _ekle(demo=False, olay_turu="Hakaret veya alay", tekrar_durumu="Bir kez oldu", devam_durumu="Hayır")
+    _ekle(demo=False, olay_turu="Hakaret veya alay", tekrar_durumu="Bir kez oldu", devam_durumu="Hayır",
+          aciklama="Sentetik örnek: teneffüste adımla dalga geçti.")
     s = db.istatistik_ozeti()
     assert s["toplam"] == 2 and s["demo"] == 1 and s["gercek"] == 1
     assert sum(s["oncelik_seviyesi"].values()) == 2
