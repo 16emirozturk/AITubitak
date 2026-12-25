@@ -335,6 +335,9 @@ def ogretmen_hesaplarini_yukle(secret_ayarlari, yasakli: set[str] | None = None)
     return sonuc, hatalar
 
 
+_BOS_HESAP_OZETI = f"{_PBKDF2_ONEK}${_PBKDF2_ITERASYON}${'00' * 16}${'00' * 32}"
+
+
 def kimlik_dogrula_rol(kullanici: str, parola: str, hesap) -> bool:
     """Yalnızca kendisine ait giriş ekranındaki tek hesabı doğrular."""
     beklenen_kullanici = str(hesap.get("username", "")) if hasattr(hesap, "get") else ""
@@ -344,7 +347,8 @@ def kimlik_dogrula_rol(kullanici: str, parola: str, hesap) -> bool:
         sabit_zamanli_esit(girilen_kullanici, beklenen_kullanici.casefold())
         if beklenen_kullanici else False
     )
-    parola_dogru = parola_dogru_mu(str(parola or ""), kayitli_parola)
+    # Hesap yoksa da aynı süre harcanır: yanıt süresinden hesabın var olup olmadığı anlaşılmasın (v3.28).
+    parola_dogru = parola_dogru_mu(str(parola or ""), kayitli_parola or _BOS_HESAP_OZETI) and bool(kayitli_parola)
     return kullanici_dogru and parola_dogru
 
 
@@ -462,6 +466,18 @@ def hassas_veri_maskele(metin: str) -> tuple[str, list[str]]:
     metin = _TC.sub(degistir("[T.C. KİMLİK NO]", "T.C. kimlik no", tc_kimlik_gecerli_mi), metin)
     metin = _TELEFON.sub(degistir("[TELEFON]", "telefon"), metin)
     return metin, sorted(bulunan)
+
+
+# ------------------------------------------------------------- düz yazı gösterimi
+_MD_OZEL = re.compile(r"([\\`*_\[\]<>!$~|:#])")
+
+
+def duz_metin(metin) -> str:
+    """v3.28: yapay zekâdan veya kullanıcıdan gelen metni Markdown içinde DÜZ YAZI yapar (resim, bağlantı, biçim çalışmaz)."""
+    tek_satir = " ".join(str(metin if metin is not None else "").split())
+    # Adres ve e-postalar kaçışa rağmen kendiliğinden bağlantı olur; görünmez birleştirici (U+2060) bunu önler.
+    tek_satir = re.sub(r"(?i)(https?:|www)(?=//|\.)", "\\1\u2060", tek_satir).replace("@", "\u2060@")
+    return _MD_OZEL.sub(r"\\\1", tek_satir)
 
 
 # ------------------------------------------------------------- dışa aktarım

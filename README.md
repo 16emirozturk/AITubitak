@@ -44,6 +44,7 @@ Geliştirici testleri için `py -m pip install -r requirements-dev.txt` ve `pyte
 | `app.py` | Arayüz ve sayfa akışı |
 | `db.py` | SQLite katmanı: şema göçü, işlemler, istatistik, CSV, saklama süresi |
 | `guvenlik.py` | Yönetici/Kurucu rol ayrımı, PBKDF2 doğrulama, sayfa izinleri, kişisel veri maskeleme |
+| `isim_maskeleme.py`, `isim_verisi/` | Yapay zekâya giden kopyada kişi adlarını etikete çevirir, özette geri koyar |
 | `olustur_secrets.py` | İki rol için güvenli Streamlit Secrets TOML bloğu üretir |
 | `hakaret_tespiti.py` | Kural tabanlı sinyal: kategori, öncelik, bağlam uyarısı |
 | `oncelik.py` | v3.2 akıllı önceliklendirme: Kırmızı/Turuncu/Sarı/Mavi öneri + gerekçe (karar değildir) |

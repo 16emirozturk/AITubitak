@@ -172,6 +172,17 @@ _TEMA_BETIGI = """
   }
   kontrol();
   setInterval(kontrol, 700);
+  // v3.28: telefonda menüden sayfa seçilince menü kapanır (Streamlit açık bırakıyor ve sayfayı örtüyordu).
+  d.addEventListener("click", function (o) {
+    try {
+      var g = d.defaultView || window;
+      if (g.innerWidth >= 768 || !o.target.closest('[data-testid="stSidebar"] .stButton button')) return;
+      setTimeout(function () {
+        var k = d.querySelector('[data-testid="stSidebarCollapseButton"] button');
+        if (k) k.click();
+      }, 250);
+    } catch (e) {}
+  }, true);
 })();
 </script>
 """
@@ -198,7 +209,7 @@ div[data-testid="stMetric"] { min-width:0; overflow-wrap:anywhere; }
   .pills { justify-content:flex-start; }
 }
 @media (max-width: 600px) {
-  .block-container { padding-left:.75rem; padding-right:.75rem; }
+  .block-container { padding-left:.75rem; padding-right:.75rem; padding-top:4.4rem !important; }   /* üst şerit sayfa yolunu örtmesin */
   div[data-testid="stHorizontalBlock"] { flex-wrap:wrap; gap:.65rem; }
   div[data-testid="stHorizontalBlock"] > div[data-testid="column"] { min-width:min(100%, 240px); }
   .soft-card { padding:.9rem; }
@@ -268,5 +279,26 @@ html.go-koyu .stMain [data-baseweb="input"], html.go-koyu .stMain [data-testid="
 html.go-koyu .stMain [data-testid="stTextInputRootElement"] { background:#17263d !important; border-color:#33475f !important; }
 html.go-koyu .stMain textarea, html.go-koyu .stMain input { background:transparent !important; color:#e4ebf4 !important; }
 html.go-koyu .stApp [data-testid="stMarkdownContainer"], html.go-koyu .stApp [data-testid="stWidgetLabel"] { color:var(--ink); }
+</style>
+"""
+
+
+# v3.28: odak çerçevesi kutunun tamamında görünsün (önceden iç öğede kırpılıp ok/göz simgesinin yanında mavi bir çizgi kalıyordu).
+CSS += """
+<style>
+:is([data-testid="stTextInput"],[data-testid="stTextArea"],[data-testid="stSelectbox"],[data-testid="stDateInput"],[data-testid="stNumberInput"]) :is(input,textarea):focus-visible { outline:none !important; }
+[data-testid="stTextInputRootElement"]:focus-within, [data-testid="stTextAreaRootElement"]:focus-within,
+[data-testid="stSelectbox"] div[role="group"]:focus-within, [data-testid="stSelectbox"] [data-baseweb="select"] > div:focus-within,
+[data-testid="stDateInput"] [data-baseweb="input"]:focus-within { outline:2px solid #3d78b5 !important; outline-offset:1px; }
+</style>
+"""
+
+# v3.28: ölçüm kutularında yazı "…" ile kesilmesin, alt satıra geçsin; grafikler Arapçada da soldan sağa çizilir.
+CSS += """
+<style>
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] :is(div,p), [data-testid="stMetricValue"], [data-testid="stMetricValue"] :is(div,p) {
+  white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:normal; word-break:normal; }
+[data-testid="stMetricValue"] { line-height:1.2; font-size:clamp(1.3rem, 2vw, 1.9rem); }
+[data-testid="stVegaLiteChart"], [data-testid="stDataFrame"] { direction:ltr; }
 </style>
 """

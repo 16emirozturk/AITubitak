@@ -18,7 +18,7 @@ ss = st.session_state
 
 def _acil() -> None:
     from i18n import translate as _tr
-    parca = " · ".join(f"<b>{html.escape(n)}</b> {html.escape(_tr(a))}" for n, a in ACIL_HATLAR)
+    parca = " · ".join(f"<b><bdi dir='ltr'>{html.escape(n)}</bdi></b> {html.escape(_tr(a))}" for n, a in ACIL_HATLAR)
     st.markdown(f"<div class='emergency'>{html.escape(_tr('Acil bir tehlike varsa beklemeyin:'))} {parca}</div>", unsafe_allow_html=True)
 
 
@@ -120,7 +120,7 @@ def _isi_tablosu(matris: dict, satirlar: list[str], sutunlar: list[str]) -> str:
                 zemin = "#%02x%02x%02x" % tuple(round(255 - (255 - k) * a) for k in (49, 95, 150))
                 hucre.append(f"<td style='text-align:center;font-weight:700;background:{zemin};"
                              f"color:{'#fff' if a > .55 else '#1d2b3d'}'>{v}</td>")
-        govde.append(f"<tr><th style='text-align:left;padding:.4rem;font-size:.8rem'>{html.escape(_tr(r))}</th>"
+        govde.append(f"<tr><th style='text-align:start;padding:.4rem;font-size:.8rem'>{html.escape(_tr(r))}</th>"
                      + "".join(hucre) + "</tr>")
     return ("<div style='overflow-x:auto'><table style='border-collapse:collapse;width:100%'>"
             f"<tr><th></th>{bas}</tr>{''.join(govde)}</table></div>")

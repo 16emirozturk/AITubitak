@@ -2,7 +2,9 @@
 
 İlkeler:
 - KAPALI başlar: secrets'ta [ai] bölümü ve api_anahtari yoksa hiçbir şey gönderilmez; yerel kural motoru çalışır.
-- Servise yalnızca MASKELENMİŞ açıklama metni ve 4 form cevabı gider. Takip kodu, zaman, ad, sınıf, IP, jeton gitmez.
+- Servise yalnızca MASKELENMİŞ açıklama metni ve 4 form cevabı gider. Takip kodu, zaman, sınıf, IP, jeton gitmez.
+- v3.28: metindeki kişi adları yalnızca gönderilen kopyada takma adla değişir (isim_maskeleme); özet gelince gerçek ad geri konur.
+  Maskeleme çalışamazsa metin HİÇ gönderilmez, yerel kurallar kullanılır.
 - Her hata (anahtar yok, ağ, zaman aşımı, kota, bozuk JSON) sessizce None döner; çağıran yerel kurallara geçer.
 - Model çıktısı doğrulanır (puan 1-10, metin uzunluğu sınırı). Metin içindeki talimatlar model için VERİDİR.
 """
@@ -15,6 +17,8 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+
+import isim_maskeleme
 
 SAGLAYICILAR = {   # varsayılan sağlayıcı: groq
     "groq": {"model": "llama-3.3-70b-versatile"},
@@ -45,7 +49,8 @@ SISTEM_YONERGESI = (
     "DEĞİŞTİRMEZ (kötü niyetli kullanıcı bunları rastgele işaretleyebilir). spam=true: rastgele harf/rakam/klavye "
     "vuruşu, 'test', 'deneme', 'asd', anlamsız veya bağlamsız kelime yığını, açık şaka/alay amaçlı gönderim, okul "
     "olayıyla ilgisiz içerik. spam=false: bir olay, korku, tehdit, yardım isteği veya duygu durumu anlatan her metin "
-    "(yazım hatalı veya kısa olsa bile). Spam ise risk_puani=1."
+    "(yazım hatalı veya kısa olsa bile). Spam ise risk_puani=1. [kişi 1], [yer 1] gibi etiketler gizlenmiş adlardır: spam "
+    "işareti değildir; özette aynen, köşeli parantezleriyle kullan, ad uydurma."
 )
 
 
@@ -148,8 +153,9 @@ def _groq_cagri(cfg: dict, model: str, kullanici: str, sistem: str | None = None
 
 
 def _kullanici_metni(metin: str, olay_turu: str, tekrar: str, devam: str, acil: str) -> str:
+    metin = (metin or "").replace("<", "‹").replace(">", "›")      # metin, <bildirim> sınırını kapatamasın
     return (f"Olay türü: {olay_turu or '-'}\nTekrar: {tekrar or '-'}\nDevam ediyor mu: {devam or '-'}\n"
-            f"Acil yetişkin desteği istendi mi: {acil or '-'}\n<bildirim>\n{(metin or '')[:MAKS_METIN]}\n</bildirim>")
+            f"Acil yetişkin desteği istendi mi: {acil or '-'}\n<bildirim>\n{metin[:MAKS_METIN]}\n</bildirim>")
 
 
 def _http_cagri(url: str, basliklar: dict, govde: dict, zaman_asimi: float) -> dict:
@@ -240,6 +246,11 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
         return None
     if time.time() < _durum["engel_bitis"]:
         return None
+    try:
+        gonderilecek, adlar = isim_maskeleme.maskele(maskeli_metin)
+    except Exception as e:      # ad listesi yoksa/bozuksa: adları açıkta göndermektense hiç gönderme
+        _durum["son_hata"] = f"İsim maskeleme çalışmadı, metin gönderilmedi ({type(e).__name__})."
+        return None
     simdi = time.time()
     while _cagri_zamanlari and simdi - _cagri_zamanlari[0] > 3600:
         _cagri_zamanlari.popleft()
@@ -247,7 +258,7 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
         _durum["son_hata"] = f"Saatlik yapay zekâ çağrı sınırına ulaşıldı ({SAATLIK_LIMIT}); yerel kurallar kullanıldı."
         return None
     _cagri_zamanlari.append(simdi)
-    kullanici = _kullanici_metni(maskeli_metin, olay_turu, tekrar_durumu, devam_durumu, acil_destek)
+    kullanici = _kullanici_metni(gonderilecek, olay_turu, tekrar_durumu, devam_durumu, acil_destek)
     _durum["son_hata"] = ""
     sonuc = None
     modeller = model_zinciri(cfg)
@@ -277,6 +288,8 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
         return None
     _durum["hata"] = 0
     _durum["son_hata"] = ""
+    sonuc.ozet = isim_maskeleme.geri_koy(sonuc.ozet, adlar)
+    sonuc.spam_nedeni = isim_maskeleme.geri_koy(sonuc.spam_nedeni, adlar)
     return sonuc
 
 
@@ -347,8 +360,14 @@ def not_tonu(maskeli_notlar: list[str], cfg: dict | None = None) -> list[dict] |
         return None
     if time.time() < _durum["engel_bitis"]:
         return None
+    try:
+        maskeli = [isim_maskeleme.maskele(n) for n in notlar]
+    except Exception as e:
+        _durum["son_hata"] = f"İsim maskeleme çalışmadı, metin gönderilmedi ({type(e).__name__})."
+        return None
     _cagri_zamanlari.append(time.time())
-    kullanici = "\n".join(f'<not no="{i}">{n}</not>' for i, n in enumerate(notlar, 1))
+    kullanici = "\n".join('<not no="{}">{}</not>'.format(i, n.replace("<", "‹").replace(">", "›"))
+                          for i, (n, _) in enumerate(maskeli, 1))
     _durum["son_hata"] = ""
     for model in model_zinciri(cfg):
         try:
@@ -361,8 +380,10 @@ def not_tonu(maskeli_notlar: list[str], cfg: dict | None = None) -> list[dict] |
             cikti = []
             for x in d["sonuclar"]:
                 try:
-                    cikti.append({"no": int(x["no"]), "uygunsuz": bool(x.get("uygunsuz")),
-                                  "neden": str(x.get("neden", ""))[:160]})
+                    no = int(x["no"])
+                    adlar = maskeli[no - 1][1] if 1 <= no <= len(maskeli) else {}
+                    cikti.append({"no": no, "uygunsuz": bool(x.get("uygunsuz")),
+                                  "neden": isim_maskeleme.geri_koy(str(x.get("neden", ""))[:160], adlar)})
                 except (KeyError, TypeError, ValueError):
                     continue
             return cikti

@@ -277,10 +277,11 @@ def _islem(conn, takip_no, islem, ayrinti="", aktor="", zaman=None):
 
 def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
                   anonim, ad="", soyad="", sinif="", demo=True, devam_durumu="", acil_destek="",
-                  ekler: list[dict] | None = None) -> dict:
+                  ekler: list[dict] | None = None, ai_atla: bool = False) -> dict:
     """Bildirimi kaydeder. Dönüş: {takip_no, analiz, maskelenen, oneri}.
 
-    ekler: ekler.resimleri_isle / baglantilari_ayikla çıktısı (doğrulanmış). Bildirimle aynı işlemde yazılır."""
+    ekler: ekler.resimleri_isle / baglantilari_ayikla çıktısı (doğrulanmış). Bildirimle aynı işlemde yazılır.
+    ai_atla: olağan dışı yoğunlukta yalnız yerel kurallar çalışır (v3.28); bildirim yine eksiksiz kaydedilir."""
     ekler = list(ekler or [])
     analiz = ht.analiz_et(aciklama)
     devam_durumu = devam_durumu if devam_durumu in onc.EVET_HAYIR else ""
@@ -290,7 +291,7 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
     maskeli_metin, _ = guvenlik.hassas_veri_maskele(aciklama)
     # v3.4/v3.6: anahtar tanımlıysa maskelenmiş metin LLM'e gider. Arka planda çalışıyorsa kayıt ÖNCE yerel
     # analizle hemen yazılır (öğrenci beklemez); sonuç gelince kayıt güncellenir. Hata olursa yerel kurallar kalır.
-    ai_cfg = llm_analiz.yapilandirma()
+    ai_cfg = None if ai_atla else llm_analiz.yapilandirma()
     arka_plan = bool(ai_cfg) and AI_ARKA_PLAN
     llm_sonuc = None
     if ai_cfg and not arka_plan:
@@ -333,6 +334,9 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
                 if ai_cfg and not arka_plan and not llm_sonuc:
                     _islem(conn, takip_no, "Yapay zekâ çağrısı başarısız", llm_analiz.durum_ozeti()["son_hata"] or "Devre kesici açık veya yanıt alınamadı",
                            "Yapay zekâ servisi", zaman)
+                if ai_atla:
+                    _islem(conn, takip_no, "Yapay zekâ atlandı", "Olağan dışı yoğunluk; yalnız yerel kurallar kullanıldı",
+                           analiz_etiketi, zaman)
                 if rs.spam:
                     _islem(conn, takip_no, "Karantinaya alındı (otomatik)", rs.spam_nedeni, analiz_etiketi, zaman)
                 _islem(conn, takip_no, "Öncelik önerisi hesaplandı", oneri.seviye, "Kural tabanlı öneri", zaman)
@@ -909,11 +913,65 @@ def sonuclanmis_kayitlari_sil(gun: int, aktor: str) -> int:
 MAKS_EK_SAYISI = 3
 EK_BEKLEME_SN = 60
 MAKS_EK_UZUNLUGU = 1000
+MAKS_ACIKLAMA_UZUNLUGU = 3000
+
+
+# v3.28 site geneli sınır: günlük hak tarayıcı başınadır, otomatik araçla aşılabilir. 60 öğrencinin aynı anda
+# göndermesi bu sayıların çok altındadır. Yumuşak sınırda bildirim ALINIR (yalnız yapay zekâ atlanır, Kurucu uyarılır).
+YOGUNLUK_PENCERE_DK = 10
+YOGUNLUK_UYARI = 120            # 10 dakikada bu kadar bildirim: yapay zekâ atlanır, Kurucu uyarılır
+YOGUNLUK_SINIR = 400            # 10 dakikada bu kadar bildirim: yenisi geçici olarak alınmaz
+YOGUNLUK_RESIM_BAYT = 200 * 1024 * 1024   # 10 dakikada toplam resim boyutu; aşılırsa resimsiz gönderilebilir
+_resim_akisi: list[tuple[float, int]] = []
+_yogunluk_kilidi = threading.Lock()
+
+
+def _yogunluk_yaz(ayrinti: str) -> None:
+    """Uyarıyı günlüğe pencere başına bir kez yazar. Hata bildirimi asla engellemez."""
+    try:
+        with _yogunluk_kilidi:
+            if ayar_getir("yogunluk_uyari", "") > _onceki(YOGUNLUK_PENCERE_DK):
+                return
+            ayar_yaz("yogunluk_uyari", simdi())
+        denetim_ekle("(sistem)", "Olağan dışı bildirim yoğunluğu", ayrinti)
+    except Exception:
+        pass
+
+
+def yogunluk_uyarisi(saat: int = 24) -> str:
+    """Son `saat` içinde yoğunluk uyarısı olduysa zamanı, yoksa boş metin (Kurucu paneli)."""
+    zaman = ayar_getir("yogunluk_uyari", "")
+    return zaman if zaman and zaman > _onceki(saat * 60) else ""
+
+
+def _yogunluk_denetle(ekler: list[dict] | None) -> bool:
+    """Site geneli sınırı uygular. Dönüş: yapay zekâ atlansın mı. Sınır aşıldıysa AnonimHata."""
+    with baglanti() as conn:
+        adet = conn.execute("SELECT COUNT(*) FROM bildirimler WHERE olusturma_zamani >= ?",
+                            (_onceki(YOGUNLUK_PENCERE_DK),)).fetchone()[0]
+    if adet >= YOGUNLUK_UYARI:
+        _yogunluk_yaz(f"Son {YOGUNLUK_PENCERE_DK} dakikada {adet} bildirim")
+    if adet >= YOGUNLUK_SINIR:
+        raise AnonimHata("yogunluk", "Site şu anda olağan dışı yoğun, bildirim alınamadı. Yazdıkların duruyor; birkaç "
+                                     "dakika sonra tekrar gönder. Acil tehlikede 112'yi ara veya hemen bir yetişkine haber ver.")
+    boyut = sum(int(e.get("boyut", 0)) for e in ekler or [] if e.get("tur") == "resim")
+    if boyut:
+        an = time.monotonic()
+        with _yogunluk_kilidi:
+            _resim_akisi[:] = [x for x in _resim_akisi if an - x[0] < YOGUNLUK_PENCERE_DK * 60]
+            dolu = sum(b for _, b in _resim_akisi) + boyut > YOGUNLUK_RESIM_BAYT
+            if not dolu:
+                _resim_akisi.append((an, boyut))
+        if dolu:
+            _yogunluk_yaz("Resim boyutu sınırına ulaşıldı")
+            raise AnonimHata("resim_yogunluk", "Şu anda çok fazla resim gönderiliyor. Bildirimini resim eklemeden gönderebilirsin; "
+                                               "yazdıkların duruyor.")
+    return adet >= YOGUNLUK_UYARI
 
 
 class AnonimHata(Exception):
     """Kullanıcıya gösterilebilir iş kuralı hatası. kod: kota | gecersiz_kod | gun_gecti |
-    kapali | limit | bekle | bos | jeton."""
+    kapali | limit | bekle | bos | jeton | yogunluk | resim_yogunluk."""
 
     def __init__(self, kod: str, mesaj: str, bekle_sn: int = 0):
         super().__init__(mesaj)
@@ -964,6 +1022,8 @@ def anonim_kota_dolu_mu(jeton: str) -> bool:
 def anonim_bildirim_ekle(jeton: str, *, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama, demo=True,
                          devam_durumu="", acil_destek="", ekler: list[dict] | None = None) -> dict:
     """Günlük hakkı atomik olarak ayırır, sonra bildirimi tam anonim kaydeder."""
+    if len(aciklama or "") > MAKS_ACIKLAMA_UZUNLUGU:      # tarayıcıdaki sınır atlanabilir; sunucuda da uygulanır
+        raise AnonimHata("bos", f"Açıklama en fazla {MAKS_ACIKLAMA_UZUNLUGU} karakter olabilir.")
     ozet, bugun = _jeton_ozeti(jeton), _bugun()
     with baglanti() as conn:
         # Tek deyim = atomik. Aynı cihazın önceki güne ait satırı bugüne çekilir; satır zaten bugünse hiçbir şey değişmez.
@@ -974,9 +1034,10 @@ def anonim_bildirim_ekle(jeton: str, *, olay_turu, ortam, zaman_bilgisi, tekrar_
         if yazilan < 1:
             raise AnonimHata("kota", "Günlük bildirim hakkınız dolmuştur.")
     try:
+        ai_atla = _yogunluk_denetle(ekler)      # sınır aşılırsa aşağıda hak geri verilir
         return bildirim_ekle(olay_turu=olay_turu, ortam=ortam, zaman_bilgisi=zaman_bilgisi,
                              tekrar_durumu=tekrar_durumu, aciklama=aciklama, anonim=True, demo=demo,
-                             devam_durumu=devam_durumu, acil_destek=acil_destek, ekler=ekler)
+                             devam_durumu=devam_durumu, acil_destek=acil_destek, ekler=ekler, ai_atla=ai_atla)
     except BaseException:
         with baglanti() as conn:  # kayıt oluşmadıysa hak geri verilir
             conn.execute("DELETE FROM anonim_cihaz WHERE token_ozeti = ? AND gun = ?", (ozet, bugun))

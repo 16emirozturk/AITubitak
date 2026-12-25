@@ -223,3 +223,22 @@ v3.26.2'deki yük düzeltmelerini de içerir.
 - **Metinler:** "Sınırlar" yenilendi; kontrol listesi herkese açık sayfadan Güvenlik merkezine taşındı; gizlilik sayfalarında sunucu yeri, cihaz jetonu ve yedek açıklamaları düzeltildi (7 dil, `i18n_v327.py`).
 - **requirements.txt:** test edilen sürümler üst sınır oldu.
 - Veritabanı şema numarası değişmedi (6): v3.26.x'e geri dönülürse aynı yedekler açılır.
+
+## v3.28.0
+- **İsim maskeleme (yalnız yapay zekâya giden kopya):** metindeki kişi adları gönderilmeden önce `[kişi 1]` gibi etiketlerle değişir; özet gelince gerçek ad geri konur. Saklanan metin ve rehber öğretmenin gördüğü ekran değişmez. Yönetici notlarının yapay zekâ taramasında da uygulanır. Ad listesi okunamazsa metin hiç gönderilmez, yerel kurallar çalışır (`isim_maskeleme.py`, `isim_verisi/`).
+- **Sınırı:** bütün adları yakalayamaz. Önceden görülmemiş 40 uydurma cümlede 36 adın 34'ünü gizledi (geliştirici denemesi; gerçek öğrenci metniyle ölçülmedi). Küçük harfle yazılan ve günlük kelime de olan adlar (özlem, çınar) kaçabilir.
+- **Site geneli bildirim sınırı:** 10 dakikada 120 bildirimden sonra bildirim alınmaya devam eder, yapay zekâ atlanır ve Kurucu paneli kırmızı uyarı gösterir; 400'den sonra yeni bildirim birkaç dakika alınmaz (günlük hak yanmaz, yazılan metin silinmez, 112 hatırlatılır). Resimler için ayrıca toplam boyut sınırı vardır.
+- **Kayıt görüntüleme günlüğü:** hangi hesabın hangi kaydı açtığı mühürlü yönetim günlüğüne yazılır (kayıt numarasıyla; metin ve takip kodu yazılmaz).
+- **Yapay zekâ metni düz yazı gösterilir:** neden ve hata metinlerindeki bağlantı, resim ve biçim işaretleri çalışmaz.
+- Veritabanı şema numarası değişmedi (6): v3.27.0'a geri dönülürse aynı yedekler açılır.
+- Test: testler/test_v328_guvenlik_paketi.py.
+
+### v3.28.0: tüm site denetimi (25 sayfa, 7 dil, bilgisayar ve telefon boyutu)
+- **Dil karışması:** seçilen dil bütün ziyaretçiler için ortaktı; biri Arapça seçince aynı anda sayfası açılan başkası da Arapça metin görebiliyordu. Dil artık ziyaretçiye özeldir.
+- **Yedeği geri yükleme:** 5 MB'den büyük (fotoğraflı) yedek geri yüklenemiyordu. Sınır yalnız Kurucu geri yükleme ekranındayken 150 MB olur, en geç 15 dakika sonra 5 MB'ye döner.
+- **Arapça düzen:** açıklamalar, listeler, tablolar ve grafikler düzeltildi; kapalı menü telefonda yazıların üstüne binmiyor; acil hat numaraları ters sırada görünmüyor; dil adları kendi dilinde.
+- **Telefon:** menü kapalı başlar ve sayfa seçilince kapanır; sayfa yolu üst şeridin altında kalmaz.
+- **Kurucu ekranı:** öğretmen uyarılarında takip kodu yerine kayıt numarası yazar.
+- **Ortak cihaz:** sorgulanan takip kodu sayfadan çıkınca silinir; çıkışta üretilen parola, kurulum anahtarı ve hazır yedek de silinir.
+- Bildirim metni uzunluğu (3000) sunucuda da denetlenir; olmayan hesapla giriş denemesi aynı sürede yanıtlanır; ölçüm kutularında yazı kesilmez; tablolardaki eksik çeviriler tamamlandı.
+- **Dil:** yalnız bir hata veya uyarı çıkınca görünen yaklaşık 100 mesaj da 6 dile çevrildi (oturum kapanması, telefon kodu, hesap uyarıları, yedek hataları, takip kodu notu). Yeni bir test, çevrilmemiş ekran mesajı eklenirse hata verir. Secrets/GitHub kurulum hataları Türkçe kalır; bunları yalnız siteyi kuran görür.

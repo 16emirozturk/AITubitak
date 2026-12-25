@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import html
+import inspect
 import json
 import re
 import secrets
@@ -45,7 +46,7 @@ db.AI_ARKA_PLAN = True   # yapay zekâ çağrısı bildirim gönderimini bekletm
 from sabitler import (ACIL_HATLAR, BIRIMLER, DURUMLAR, ONCELIK_SIRASI, ONCELIKLER, OLAY_TURLERI,
                       ORTAMLAR, SINIFLAR, TEKRARLAR, ZAMANLAR)
 
-st.set_page_config(page_title="Güvenli Okul", page_icon="🛡️", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Güvenli Okul", page_icon="🛡️", layout="wide", initial_sidebar_state="auto")   # telefonda menü kapalı başlar
 stil.uygula()
 
 # ------------------------------------------------------------------ ayarlar
@@ -58,7 +59,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.27.0"
+APP_SURUMU = "3.28.0"
 ss = st.session_state
 
 
@@ -114,6 +115,10 @@ def flash_goster() -> None:
 def sayfaya_git(ad: str) -> None:
     # Düğme geri çağrısı (callback): widget anahtarı yalnızca burada güvenle değiştirilebilir.
     ss["ana_menu"] = ad
+    ss.pop("sorgu_aktif_kod", None)      # ortak cihaz: sorgulanan kod sayfadan çıkınca ekranda kalmasın
+
+
+_KURUCU_GIZLI = ("_oh_cikti", "sifreli_yedek_hazir", "modern_rapor")
 
 
 def oturumu_kapat(neden: str = "Oturum kapatıldı") -> None:
@@ -124,6 +129,8 @@ def oturumu_kapat(neden: str = "Oturum kapatıldı") -> None:
                 db.oturum_kapat(ss.oturum_id, ss.yonetici_adi)
             except Exception:
                 pass
+    for anahtar in [a for a in ss if a in _KURUCU_GIZLI or str(a).startswith(("_totp_kurulum", "_totp_dogrulandi"))]:
+        ss.pop(anahtar, None)            # üretilen parola, kurulum anahtarı, hazır yedek oturumla birlikte silinir
     ss.yonetici_giris = False
     ss.yonetici_adi = ""
     ss.yonetici_rol = ""
@@ -188,6 +195,29 @@ def oturum_denetle() -> None:
             ss.son_etkinlik = time.time()
 
 
+GENEL_YUKLEME_MB, YEDEK_YUKLEME_MB, YEDEK_YUKLEME_SN = 5, 150, 15 * 60
+
+
+def _yukleme_siniri(yedek: bool = False) -> None:
+    """v3.28: sunucu 5 MB'den büyük dosyayı reddeder; fotoğraflı bir yedek bunu aşar ve geri yüklenemezdi.
+    Sınır yalnız Kurucu geri yükleme ekranındayken ve en çok 15 dakika yükselir, sonra herkes için 5 MB'ye döner."""
+    try:
+        from streamlit import config
+        if yedek:
+            st._guvenli_okul_yedek_bitis = time.time() + YEDEK_YUKLEME_SN
+        hedef = YEDEK_YUKLEME_MB if time.time() < getattr(st, "_guvenli_okul_yedek_bitis", 0) else GENEL_YUKLEME_MB
+        if config.get_option("server.maxUploadSize") != hedef:
+            config.set_option("server.maxUploadSize", hedef)
+    except Exception:
+        pass
+
+
+def _dosya_siniri(mb: int) -> dict:
+    """Yükleme kutusunun kendi sınırı (eski Streamlit sürümünde bu seçenek yoktur)."""
+    asil = getattr(st, "_guvenli_okul_originals", {}).get("file_uploader", st.file_uploader)
+    return {"max_upload_size": mb} if "max_upload_size" in inspect.signature(asil).parameters else {}
+
+
 def hiz_siniri(anahtar: str, pencere_sn: int, maks: int) -> tuple[bool, int]:
     simdi = time.time()
     liste = [t for t in ss.get(anahtar, []) if simdi - t < pencere_sn]
@@ -200,7 +230,7 @@ def hiz_siniri(anahtar: str, pencere_sn: int, maks: int) -> tuple[bool, int]:
 
 
 def acil_hat_html() -> str:
-    parca = " · ".join(f"<b>{html.escape(n)}</b> {html.escape(_tr(a))}" for n, a in ACIL_HATLAR)
+    parca = " · ".join(f"<b><bdi dir='ltr'>{html.escape(n)}</bdi></b> {html.escape(_tr(a))}" for n, a in ACIL_HATLAR)
     return f"<div class='emergency'>{html.escape(_tr('Acil bir tehlike varsa beklemeyin:'))} {parca}</div>"
 
 
@@ -242,7 +272,7 @@ def bakim_ekrani(ozel_mesaj: str = "", donus: str = "") -> None:
     mesaj = html.escape(ozel_mesaj.strip()) if ozel_mesaj.strip() else html.escape(_tr("Sistemi daha iyi hale getirmek için kısa bir bakım yapıyoruz. Birazdan tekrar burada olacağız."))
     donus_html = (f'<span class="bk-chip bk-chip-time">🕒 {html.escape(_tr("Tahmini dönüş:"))} <b>{html.escape(donus.strip())}</b></span>'
                   if donus.strip() else "")
-    hatlar = "".join(f'<div class="bk-sos"><b>{html.escape(n)}</b><span>{html.escape(_tr(a.split(" (")[0]))}</span></div>' for n, a in ACIL_HATLAR)
+    hatlar = "".join(f'<div class="bk-sos"><b dir="ltr">{html.escape(n)}</b><span>{html.escape(_tr(a.split(" (")[0]))}</span></div>' for n, a in ACIL_HATLAR)
     st.markdown(f"""
 <style>
 [data-testid="stSidebar"], [data-testid="stHeader"], header, footer, [data-testid="stToolbar"], .topbar, .notice-bar{{display:none !important}}
@@ -543,7 +573,7 @@ def _bildirim_basari_karti(son: dict) -> None:
         st.write("**Gizli takip kodun.** Durumu ve ek bilgi eklemeyi bu kodla yaparsın. "
                  "Not al ya da ekran görüntüsü al; kod kaybolursa yeniden oluşturulamaz:")
         st.code(son["takip_no"])
-        st.download_button("Kodu dosya olarak kaydet (.txt)", f"Güvenli Okul takip kodum: {son['takip_no']}\n",
+        st.download_button("Kodu dosya olarak kaydet (.txt)", f"{_tr('Güvenli Okul takip kodum:')} {son['takip_no']}\n",
                            file_name="guvenli_okul_takip_kodu.txt", mime="text/plain", key="kod_indir")
         st.caption("Sayfayı yenilersen bu kod yeniden gösterilemez. Kodu şimdi not al veya dosya olarak kaydet.")
         if son["maskelenen"]:
@@ -566,6 +596,7 @@ def sayfa_yeni_bildirim() -> None:
     st.markdown(acil_hat_html(), unsafe_allow_html=True)
     if llm_analiz.etkin_mi():
         st.info("Bildirim metni, kişisel bilgileri (telefon, T.C. no, e-posta, IBAN) otomatik maskelendikten sonra risk analizi için harici bir yapay zekâ servisine gönderilir. Takip kodun, saatin ve cihaz bilgin gönderilmez. Metne kimliğini ele verecek bilgi yazma.")
+        st.caption("Yazdığın kişi adları yapay zekâya giden kopyada gizlenir, ama bazıları kaçabilir. Okul görevlisi yazını aynen görür.")
 
     jeton = _cihaz_jetonu()          # her çalışmada çağrılır (bileşen sayfada kalmalı)
     son = ss.get("son_bildirim")
@@ -604,7 +635,7 @@ def sayfa_yeni_bildirim() -> None:
                                 placeholder="Ne oldu, nerede ve ne zaman oldu? Ad, telefon gibi bilgileri yazma.")
         _yukleyici_metinlerini_cevir()
         resimler = st.file_uploader("Resim ekle (isteğe bağlı)", type=list(ek_mod.IZINLI_UZANTILAR),
-                                    accept_multiple_files=True, key=f"resim_{no}",
+                                    accept_multiple_files=True, key=f"resim_{no}", **_dosya_siniri(GENEL_YUKLEME_MB),
                                     help="En çok 3 resim, her biri en çok 5 MB (PNG, JPEG, WEBP). Konum gibi gizli bilgiler otomatik silinir.")
         baglanti_metni = st.text_area("Bağlantı ekle (isteğe bağlı)", max_chars=1600, height=80, key=f"baglanti_{no}",
                                       placeholder="https://... (her satıra bir bağlantı, en çok 3)")
@@ -1083,11 +1114,11 @@ def _risk_karti(k: dict) -> None:
                 st.info(_tr("Yapay zekâ analizi sürüyor (birkaç saniye ile 1-2 dakika). Sonuç gelince risk puanı ve özet güncellenir; sayfayı yenileyip kaydı tekrar seçin."))
             elif llm_analiz.etkin_mi():
                 st.warning(_tr("Yapay zekâ açık ama bu kayıtta kullanılamadı; yerel kurallara dönüldü. Son hata:") + " "
-                           + (llm_analiz.durum_ozeti()["son_hata"] or _tr("kayıt yok (eski kayıt olabilir)")))
+                           + (guvenlik.duz_metin(llm_analiz.durum_ozeti()["son_hata"]) or _tr("kayıt yok (eski kayıt olabilir)")))
         no = k["takip_no"]
         if risk.karantinada_mi(k):
             st.warning(_tr("Bu kayıt karantinada: anlamsız/test/şaka olabileceği düşünülerek ana listeden ayrıldı. Silinmedi; istatistiklerde filtrelenen veri olarak sayılır.")
-                       + " " + _tr("Neden:") + " " + (_tr(k.get("spam_nedeni")) if k.get("spam_nedeni") else "—"))
+                       + " " + _tr("Neden:") + " " + (guvenlik.duz_metin(_tr(k.get("spam_nedeni"))) if k.get("spam_nedeni") else "—"))
             if st.button("Genel bildirimlere taşı", key=f"spam_cikar_{no}", type="primary"):
                 db.spam_durumu_degistir(no, "serbest", ss.yonetici_adi, "Yetkili inceledi; gerçek bildirim.")
                 flash("success", "Kayıt genel bildirimlere taşındı.")
@@ -1106,6 +1137,21 @@ def _neden_cevir(n: str) -> str:
         return _tr(n)
     bilinen = set(ONCELIKLER) | set(OLAY_TURLERI)
     return f"{_tr(etiket)}: " + (_tr(deger) if deger in bilinen else deger)
+
+
+def _goruntuleme_yaz(k: dict, secerek: bool) -> None:
+    """v3.28: hangi hesabın hangi kaydı açtığını mühürlü günlüğe yazar (oturumda kayıt başına bir kez).
+    Kurucu bu günlüğü gördüğü için takip kodu değil kayıt numarası yazılır. Hata sayfayı bozmaz."""
+    yazilan = ss.setdefault("_goruntulenen", set())
+    anahtar = (ss.yonetici_adi, k["id"], secerek)
+    if anahtar in yazilan:
+        return
+    try:
+        db.denetim_ekle(ss.yonetici_adi, "Kayıt görüntülendi",
+                        f"kayıt no {k['id']} · " + ("seçerek açtı" if secerek else "listede kendiliğinden açıldı"))
+        yazilan.add(anahtar)
+    except sqlite3.Error:
+        pass
 
 
 def _kayitlar_sekmesi(tum_kayitlar: list[dict], havuz: list[dict], onek: str, varsayilan_sira: str,
@@ -1185,8 +1231,13 @@ def _kayitlar_sekmesi(tum_kayitlar: list[dict], havuz: list[dict], onek: str, va
         _sk = f"{onek}_secili"
         if ss.get(_sk) not in secenekler:
             ss[_sk] = secenekler[0]   # widget oluşturulmadan ÖNCE atama güvenlidir
+            ss[f"{onek}_oto"] = secenekler[0]
         secili_no = st.selectbox("Kayıt seç", secenekler, key=_sk, format_func=etiket.get)
         k = next(x for x in gorunen if x["takip_no"] == secili_no)
+        if ss.get(f"{onek}_oto") != secili_no:
+            ss[f"{onek}_oto"] = None
+        _goruntuleme_yaz(k, secerek=ss[f"{onek}_oto"] is None)
+        st.caption("Açtığınız kayıtlar yönetim günlüğüne yazılır (kayıt numarasıyla; metin ve takip kodu yazılmaz).")
         st.markdown(
             f"<div class='record-banner'><div><div class='record-kicker'>SEÇİLİ KAYIT</div>"
             f"<div class='record-id'>{html.escape(k['takip_no'])}</div></div><div class='pills'>"
@@ -1436,7 +1487,7 @@ SINIRLAR = (
     "Acil yardım hattı değildir, 7/24 izlenmez. Acil tehlikede 112'yi ara.",
     "Bildirimleri yetkili okul görevlileri inceler. Polise, MEB'e veya başka bir kuruma otomatik bildirim gitmez.",
     "Sistem kesin karar vermez. Yanlış uyarı verebilir veya bir olayı kaçırabilir.",
-    "Ad sorulmaz, ancak yazıda veya resimde geçen isimler otomatik gizlenmez.",
+    "Ad sorulmaz. Yazıdaki isimleri okul görevlisi görür; yapay zekâya giden kopyada gizlenir, ama bazıları kaçabilir. Resimdeki isimler gizlenmez.",
     "Kayıtlar ABD'deki bir sunucuda tutulur. Site yeniden başlarsa silinebilir, bu yüzden düzenli yedek gerekir.",
     "Parola, geçici kilit ve telefon kodu gibi korumalar vardır. Bağımsız bir güvenlik testinden geçmemiştir.",
 )
@@ -1632,7 +1683,7 @@ def sayfa_etki_merkezi() -> None:
             st.markdown("**İşlem geçmişi**")
             if gecmis:
                 _orijinal_dataframe = getattr(st, "_guvenli_okul_originals", {}).get("dataframe", st.dataframe)
-                _orijinal_dataframe([{"Zaman": format_timestamp(g["zaman"], ss.get("dil", "Türkçe")),
+                _orijinal_dataframe([{_tr("Zaman"): format_timestamp(g["zaman"], ss.get("dil", "Türkçe")),
                                       _tr("İşlemi yapan"): g["aktor"], _tr("İşlem"): _tr(g["islem"]),
                                       _tr("Ayrıntı"): g["ayrinti"]}
                                      for g in gecmis], hide_index=True, width="stretch")
@@ -1685,7 +1736,9 @@ def sayfa_dil_erisim() -> None:
     st.title("Dil ve erişilebilirlik merkezi")
     st.caption("Arayüz dilini sol menüden değiştirebilirsiniz. Kullanıcı tarafından yazılan bildirimler ve yönetici notları özgün dilinde korunur.")
     st.markdown("**Desteklenen arayüz dilleri**")
-    st.write("Türkçe · English · Deutsch · Français · Español · العربية · Azərbaycan dili")
+    # Dil adları kendi dilinde kalır (çeviri katmanı atlanır); <bdi> Arapçada sıralamanın karışmasını önler.
+    getattr(st, "_guvenli_okul_originals", {}).get("markdown", st.markdown)(
+        " · ".join(f"<bdi>{_dil}</bdi>" for _dil in LANGUAGES), unsafe_allow_html=True)
     buyuk = st.checkbox("Yazıları büyüt", key="eris_buyuk")
     kontrast = st.checkbox("Yüksek kontrastı aç", key="eris_kontrast")
     if buyuk or kontrast:
@@ -1807,6 +1860,10 @@ def sayfa_kurucu_paneli() -> None:
                    for u in yonetici_izleme.tara(_h["ad"]) if u["seviye"] == "kirmizi")
     if _kirmizi:
         st.error(f"🔴 {_tr('Öğretmen/yönetici hesaplarında')} {_kirmizi} {_tr('kırmızı uyarı var. Öğretmen hesapları sayfasına bakın.')}")
+    _yogun = db.yogunluk_uyarisi()
+    if _yogun:
+        st.error(f"🔴 {_tr('Olağan dışı bildirim yoğunluğu görüldü:')} {_yogun}. "
+                 + _tr("Sahte bildirim gönderiliyor olabilir. Gerekirse Güvenlik merkezinden bildirim alımını durdurun."))
     ozet = db.istatistik_ozeti()
     ai = llm_analiz.durum_ozeti()
     yedek_gun = kurucu_araclari.gun_farki(db.son_denetim_zamani("Veritabanı yedeği alındı"), db.simdi())
@@ -1829,7 +1886,7 @@ def sayfa_kurucu_paneli() -> None:
             if uy["bekleyen"]:
                 st.caption("Değişiklik var; yedek birkaç dakika içinde yazılacak.")
             if uy["son_hata"]:
-                st.error(f"{_tr('Son hata:')} {uy['son_hata']}")
+                st.error(f"{_tr('Son hata:')} {guvenlik.duz_metin(uy['son_hata'])}")
             if uzak_yedek._durum.get("acilis"):
                 st.info(uzak_yedek._durum["acilis"])
             u1, u2 = st.columns(2)
@@ -1850,7 +1907,7 @@ def sayfa_kurucu_paneli() -> None:
     m2[0].metric("Veritabanı boyutu", f"{db.veritabani_boyutu() / 1048576:.2f} MB")
     m2[1].metric("Şema sürümü", db.SEMA_SURUMU)
     m2[2].metric("Uygulama sürümü", APP_SURUMU)
-    m2[3].metric("Çalışma modu", "DEMO" if DEMO_MODU else "CANLI")
+    m2[3].metric("Çalışma modu", "DEMO" if DEMO_MODU else _tr("CANLI"))
     if llm_analiz.ZORLA_KAPALI:
         st.warning("Yapay zekâ Kurucu tarafından kapatıldı; yalnızca yerel kurallar çalışıyor.")
     elif ai["etkin"]:
@@ -1859,7 +1916,7 @@ def sayfa_kurucu_paneli() -> None:
     else:
         st.info("Yapay zekâ anahtarı tanımlı değil; yerel kurallar çalışıyor.")
     if ai.get("son_hata"):
-        st.caption(f"{_tr('Son yapay zekâ hatası:')} {ai['son_hata']}")
+        st.caption(f"{_tr('Son yapay zekâ hatası:')} {guvenlik.duz_metin(ai['son_hata'])}")
 
     st.subheader("Sistem sağlığı (son 14 gün)")
     saglik = db.ai_saglik(14)
@@ -2038,7 +2095,7 @@ def sayfa_ogretmen_hesaplari() -> None:
     uy = uyari_say[secili]
     if uy:
         for u in uy:
-            st.write(("🔴 " if u["seviye"] == "kirmizi" else "🟡 ") + f"**{_tr(u['baslik'])}**: {u['ayrinti']}")
+            st.write(("🔴 " if u["seviye"] == "kirmizi" else "🟡 ") + f"**{_tr(u['baslik'])}**: {guvenlik.duz_metin(_tr(u['ayrinti']))}")
     else:
         st.success(_tr("Bu hesapta şu an olağandışı bir faaliyet görünmüyor."))
     if st.button(_tr("Bu hesabın notlarını yapay zekâ ile tara"), key="oh_ai_tek"):
@@ -2289,7 +2346,8 @@ def sayfa_yedekleme() -> None:
                            mime="application/octet-stream", key="sifreli_yedek_indir")
 
     st.divider(); st.subheader("Yedekten geri yükle")
-    yuklenen=st.file_uploader("Güvenli Okul yedek dosyası (.db veya şifreli .goyedek)",type=["db","sqlite","sqlite3","goyedek"],key="yedek_yukle")
+    _yukleme_siniri(yedek=True)
+    yuklenen=st.file_uploader("Güvenli Okul yedek dosyası (.db veya şifreli .goyedek)",type=["db","sqlite","sqlite3","goyedek"],key="yedek_yukle",**_dosya_siniri(YEDEK_YUKLEME_MB))   # 100 MB veri + şifreleme payı
     geri_parola = st.text_input("Şifreli yedeğin parolası", type="password", key="sy_geri_parola") if (
         yuklenen and sifreli_yedek.sifreli_mi(yuklenen.getvalue())) else ""
     onay=st.checkbox("Mevcut veritabanının seçtiğim yedekle değiştirileceğini anlıyorum",key="yedek_onay")
@@ -2303,6 +2361,7 @@ def sayfa_yedekleme() -> None:
                             yuklenen.name + (f" · önceki kopya: {onceki.name}" if onceki else ""))
             flash("success", _tr("Yedek doğrulandı ve geri yüklendi.") + (
                 " " + _tr("Geri yükleme öncesi veritabanının kopyası sunucuda saklandı:") + f" {onceki.name}" if onceki else ""))
+            st._guvenli_okul_yedek_bitis = 0
             st.rerun()
         except Exception as exc: st.error(f"Geri yükleme yapılmadı: {exc}")
     st.warning("Geri yükleme sonrasında yedekte bulunmayan yeni kayıtlar görünmez. İşlemden önce mevcut veritabanının da yedeğini indirin.")
@@ -2341,6 +2400,7 @@ SAYFALAR = {
 
 llm_analiz.ZORLA_KAPALI = db.ayar_getir("yapay_zeka", "acik") == "kapali"
 oturum_denetle()
+_yukleme_siniri()
 
 NAV = (
     ("KULLANICI", (("Genel bakış", "dashboard"), ("Yeni bildirim", "edit_note"), ("Bildirim sorgula", "search"),
@@ -2374,15 +2434,21 @@ with st.sidebar:
     # Arabic uses right-to-left reading order while preserving the Latin tracking codes.
     if text_direction(ss.get("dil")) == "rtl":
         st.markdown("""<style>
-        [data-testid="stAppViewContainer"] { direction: rtl; }
-        [data-testid="stSidebar"] { direction: rtl; }
-        [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"] { text-align: right; }
+        /* Yalnız içerik sağdan sola akar. Sayfa iskeleti (menünün yeri, açılıp kapanması) Streamlit'in beklediği yönde
+           kalır; yoksa kapalı menü telefonda yazıların üstüne biniyordu. */
+        [data-testid="stMainBlockContainer"], [data-testid="stSidebarUserContent"], [data-baseweb="popover"] [role="listbox"],
+        [role="listbox"], [role="dialog"] { direction: rtl; }
+        [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] :is(p,li,h1,h2,h3,h4),
+        [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p, [data-testid="stWidgetLabel"],
+        [data-testid="stHeadingWithActionElements"], [role="option"] { text-align: right; }
+        [data-testid="stMarkdownContainer"] :is(ul,ol) { padding-right: 1.4rem; padding-left: 0; }
+        .stButton p, .stDownloadButton p, .stFormSubmitButton p { text-align: center !important; }
         input, textarea { direction: rtl; text-align: right; }
         code, .stCode, input[placeholder^="GO-"] { direction: ltr !important; text-align: left !important; }
         [data-testid="stMetric"] { text-align: right; }
         </style>""", unsafe_allow_html=True)
     else:
-        st.markdown("<style>[data-testid='stAppViewContainer'],[data-testid='stSidebar']{direction:ltr}</style>", unsafe_allow_html=True)
+        st.markdown("<style>[data-testid='stMainBlockContainer'],[data-testid='stSidebarUserContent']{direction:ltr}</style>", unsafe_allow_html=True)
     if not getattr(st, "_guvenli_okul_i18n_wrapped", False):
         # Arayüz metinleri çeviri katmanından geçer. v3.2: yalnızca st.* değil, sütun/form/kapsayıcı
         # içindeki çağrılar (c1.metric, c2.selectbox ...) da çevrilir (DeltaGenerator sınıfı sarılır).
@@ -2442,7 +2508,7 @@ with st.sidebar:
         st.button("Oturumu kapat", on_click=oturumu_kapat, key="oturum_kapat", icon=":material/logout:")
     else:
         st.caption("Ziyaretçi (giriş yapılmadı)")
-    st.caption(_tr("Acil:") + " " + " · ".join(n for n, _ in ACIL_HATLAR))
+    st.caption(_tr("Acil:") + " " + " · ".join(f"<bdi dir='ltr'>{n}</bdi>" for n, _ in ACIL_HATLAR), unsafe_allow_html=True)
     st.caption(f"{_tr('Sürüm')} {APP_SURUMU} · {_tr('Algılayıcı')} {ht.SURUM} · {onc.KURAL_SURUMU} · {risk.KURAL_SURUMU}")
 
 st.markdown(

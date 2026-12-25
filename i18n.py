@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 import re
+import threading
 
 TR = "Türkçe"
 EN = "English"
@@ -906,12 +907,27 @@ LANGUAGES = {
     "العربية": {"code": "ar", "locale": "ar", "direction": "rtl"},
     "Azərbaycan dili": {"code": "az", "locale": "az_AZ", "direction": "ltr"},
 }
-CURRENT_LANGUAGE = TR
+# v3.28: dil ziyaretçiye özeldir. Önceden tek bir genel değişkendi: biri Arapça seçince aynı anda sayfası çizilen
+# başka bir ziyaretçi de Arapça metin görebiliyordu. Her ziyaretçinin sayfası ayrı iş parçacığında çizilir.
+_yerel = threading.local()
+
+
+def current_language() -> str:
+    dil = getattr(_yerel, "dil", None)
+    if dil is None:      # düğme geri çağrıları set_language'dan önce çalışır: ziyaretçinin oturumundaki dile bak
+        try:
+            from streamlit.runtime.scriptrunner import get_script_run_ctx
+            if get_script_run_ctx(suppress_warning=True) is not None:
+                import streamlit as st
+                dil = st.session_state.get("dil")
+        except Exception:
+            dil = None
+    return dil if dil in LANGUAGES else TR
+
 
 def set_language(language: str) -> None:
     """Set the language for helper calls made without an explicit language."""
-    global CURRENT_LANGUAGE
-    CURRENT_LANGUAGE = language if language in LANGUAGES else TR
+    _yerel.dil = language if language in LANGUAGES else TR
 
 # Reviewed core interface terminology. Keys are the canonical Turkish UI strings.
 # User-authored report descriptions, notes and names are intentionally never translated.
@@ -2055,15 +2071,27 @@ for _lang, _entries in {
 
 # Keep explicit source-language semantics. Unknown/user-authored content is never
 # machine-translated or guessed; untranslated UI strings remain Turkish.
+_SAYILI_KALIPLAR: dict = {}     # dil -> (derlenmiş kalıp, karşılık); dosyanın sonunda i18n_v328'den dolar
+
+
+def _sayili_cevir(value: str, lang: str) -> str:
+    """İçinde değişen sayı olan arayüz metinleri ("Son 60 dakikada 12 işlem yapıldı" gibi)."""
+    if any(h.isdigit() for h in value):
+        for kalip, karsilik in _SAYILI_KALIPLAR.get(lang, ()):
+            value = kalip.sub(karsilik, value)
+    return value
+
+
 def translate(value: Any, language: str | None = None) -> Any:
-    lang = language or CURRENT_LANGUAGE
+    lang = language or current_language()
     if not isinstance(value, str) or lang == TR:
         return value
     if lang == EN:
-        return _translate_tr_en(value, EN)
+        return _translate_tr_en(value if value in CATALOG else _sayili_cevir(value, EN), EN)
     table = MULTI_CATALOG.get(lang, {})
     if value in table:
         return table[value]
+    value = _sayili_cevir(value, lang)
     # If an application-authored interface string has an English source entry
     # but no reviewed translation for the selected locale yet, show the complete
     # English phrase rather than leaking Turkish into the interface. Unknown
@@ -2094,7 +2122,7 @@ def translate(value: Any, language: str | None = None) -> Any:
 
 
 def format_timestamp(value: str | None, language: str | None = None) -> str:
-    lang = language or CURRENT_LANGUAGE
+    lang = language or current_language()
     if lang in (TR, EN):
         return _format_timestamp_tr_en(value, lang)
     if not value:
@@ -2121,7 +2149,7 @@ def format_timestamp(value: str | None, language: str | None = None) -> str:
 
 
 def translate_structure(value: Any, language: str | None = None) -> Any:
-    lang = language or CURRENT_LANGUAGE
+    lang = language or current_language()
     if isinstance(value, dict):
         return {translate(k, lang): translate_structure(v, lang) for k, v in value.items()}
     if isinstance(value, list):
@@ -2134,12 +2162,12 @@ def translate_structure(value: Any, language: str | None = None) -> Any:
 
 
 def text_direction(language: str | None = None) -> str:
-    lang = language or CURRENT_LANGUAGE
+    lang = language or current_language()
     return LANGUAGES.get(lang, LANGUAGES[TR])["direction"]
 
 
 def locale_code(language: str | None = None) -> str:
-    lang = language or CURRENT_LANGUAGE
+    lang = language or current_language()
     return LANGUAGES.get(lang, LANGUAGES[TR])["locale"]
 
 
@@ -3283,3 +3311,12 @@ from i18n_v327 import DILLER as _V327_DIL, METINLER as _V327
 for _k, _ceviri in _V327.items():
     for _language, _v in zip(_V327_DIL, _ceviri, strict=True):
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+
+
+# v3.28: güvenlik paketi metinleri.
+from i18n_v328 import DILLER as _V328_DIL, KALIPLAR as _V328_KALIP, METINLER as _V328
+for _k, _ceviri in _V328.items():
+    for _language, _v in zip(_V328_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+_SAYILI_KALIPLAR.update({_language: tuple((re.compile(_k), _ceviri[_i]) for _k, _ceviri in _V328_KALIP)
+                         for _i, _language in enumerate(_V328_DIL)})

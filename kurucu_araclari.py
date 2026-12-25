@@ -90,15 +90,15 @@ def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool,
     if son_yedek_gun is None:
         ekle("uyari", "Veritabanı yedeği", "Yedek alındığına dair kayıt yok. Yedekleme sayfasından yedek alın.")
     elif son_yedek_gun > 7:
-        ekle("uyari", "Veritabanı yedeği", f"Son yedek {int(son_yedek_gun)} gün önce alındı.")
+        ekle("uyari", "Veritabanı yedeği", f"Son yedekten bu yana geçen gün: {int(son_yedek_gun)}")
     else:
         ekle("ok", "Veritabanı yedeği", "Son 7 gün içinde yedek alındı.")
     if basarisiz_24s >= 20:
-        ekle("hata", "Giriş denemeleri", f"Son 24 saatte {basarisiz_24s} başarısız giriş denemesi var.")
+        ekle("hata", "Giriş denemeleri", f"Başarısız giriş (24 saat): {basarisiz_24s}")
     elif basarisiz_24s >= 5:
-        ekle("uyari", "Giriş denemeleri", f"Son 24 saatte {basarisiz_24s} başarısız giriş denemesi var.")
+        ekle("uyari", "Giriş denemeleri", f"Başarısız giriş (24 saat): {basarisiz_24s}")
     else:
-        ekle("ok", "Giriş denemeleri", f"Son 24 saatte {basarisiz_24s} başarısız deneme.")
+        ekle("ok", "Giriş denemeleri", f"Başarısız giriş (24 saat): {basarisiz_24s}")
     if not bildirim_alimi_acik:
         ekle("uyari", "Bildirim alımı", "Yeni bildirim alımı durdurulmuş durumda.")
     else:

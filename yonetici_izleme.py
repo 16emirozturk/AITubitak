@@ -143,9 +143,10 @@ def tara(yonetici_adi: str) -> list[dict]:
 
 def son_notlar(yonetici_adi: str, dakika: int = NOT_PENCERESI_DK, limit: int = 20) -> list[dict]:
     with db.baglanti() as c:
-        return [dict(takip_no=r[0], zaman=r[1], metin=r[2]) for r in c.execute(
-            "SELECT takip_no, zaman, not_metni FROM inceleme_notlari WHERE zaman >= ? AND lower(yazar) = lower(?) "
-            "ORDER BY id DESC LIMIT ?", (db._onceki(dakika), yonetici_adi, limit))]
+        # Bu uyarıları Kurucu görür; takip kodu yerine kayıt numarası kullanılır (v3.28).
+        return [dict(kayit_no=r[0], zaman=r[1], metin=r[2]) for r in c.execute(
+            "SELECT b.id, n.zaman, n.not_metni FROM inceleme_notlari n JOIN bildirimler b ON b.takip_no = n.takip_no "
+            "WHERE n.zaman >= ? AND lower(n.yazar) = lower(?) ORDER BY n.id DESC LIMIT ?", (db._onceki(dakika), yonetici_adi, limit))]
 
 
 def not_kurallari(yonetici_adi: str) -> list[dict]:
@@ -154,13 +155,13 @@ def not_kurallari(yonetici_adi: str) -> list[dict]:
     for n in son_notlar(yonetici_adi):
         if anlamsiz_mi(n["metin"]):
             sonuc.append(_u("anlamsiz_not", "kirmizi", "Anlamsız görünen inceleme notu",
-                            f"{n['zaman']} · kayıt {n['takip_no']}: not anlamsız karakterlerden oluşuyor."))
+                            f"{n['zaman']} · kayıt no {n['kayit_no']}: not anlamsız karakterlerden oluşuyor."))
             continue
         a = ht.analiz_et(n["metin"])
         if a.sinyal_var and any(k in ("Hakaret", "Küfür", "Tehdit") or "akaret" in k or "üfür" in k or "ehdit" in k
                                 for k in a.kategoriler):
             sonuc.append(_u("uygunsuz_not", "kirmizi", "Uygunsuz dilli inceleme notu",
-                            f"{n['zaman']} · kayıt {n['takip_no']}: not metninde uygunsuz ifade algılandı."))
+                            f"{n['zaman']} · kayıt no {n['kayit_no']}: not metninde uygunsuz ifade algılandı."))
     return sonuc
 
 
@@ -169,7 +170,7 @@ def yapay_zeka_not_taramasi(yonetici_adi: str) -> tuple[bool, list[dict], str]:
     gönderir. Öğrenci bildirim metinleri gönderilmez. (başarılı, uyarılar, bilgi)."""
     if not llm_analiz.etkin_mi():
         return False, [], "Yapay zekâ kapalı veya anahtar tanımlı değil."
-    ogeler = [dict(etiket=f"{n['zaman']} · kayıt {n['takip_no']}", metin=n["metin"]) for n in son_notlar(yonetici_adi)]
+    ogeler = [dict(etiket=f"{n['zaman']} · kayıt no {n['kayit_no']}", metin=n["metin"]) for n in son_notlar(yonetici_adi)]
     for k in son_calismalar(yonetici_adi):
         ogeler.append(dict(etiket=f"{k['zaman']} · çalışma no {k['id']}",
                            metin=f"Önleyici çalışma kaydı. Başlık: {k['baslik']}. Sorumlu: {k['sorumlu']}. Birim: {k['birim']}. "
