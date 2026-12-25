@@ -241,5 +241,5 @@ Ayrıntı: `DEGISIKLIKLER_v3.4.0.md`.
 ## v3.30.0 — Acil bildirimde e-posta uyarısı (isteğe bağlı)
 Kırmızı öncelikli veya risk puanı 8 ve üzeri bir bildirim gelince Secrets'taki alıcılara "siteye girip bakın" e-postası gider;
 bildirimin içeriği yazılmaz. Secrets'ta `[eposta]` bölümü yoksa özellik kapalıdır (örnek: `.streamlit/secrets.toml.example`).
-10 dakikada en çok bir uyarı gönderilir. Kod: `eposta_uyari.py`.
+Aynı bildirim için bir kez gider; yeni acil bildirimlerin uyarıları en az 3 dakika arayla gönderilir (saatte 5 e-postadan sonra 10 dakika). Kod: `eposta_uyari.py`.
 v3.30.1: karantinaya düşen ama "acil destek" veya "devam ediyor" işaretli bildirimler için başlığında "Spam şüphesi" yazan toplu bir e-posta gider (saatte en çok bir).

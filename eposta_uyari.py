@@ -6,7 +6,7 @@
 - Karantinaya düşen ama öğrencinin "acil destek" veya "devam ediyor" işaretlediği bildirimler için başlığında
   "Spam şüphesi" yazan ayrı bir uyarı gider (v3.30.1). Kendi sırası ve daha sıkı sınırı vardır: saatte en çok bir toplu
   e-posta. Böylece şaka bildirimler posta kutusunu dolduramaz ve gerçek acil uyarısını geciktiremez.
-- Acil uyarısında ARALIK_SN içinde en çok bir uyarı gider; arada gelen acil bildirimler kaybolmaz, süre dolunca tek e-postada haber verilir.
+- Aynı bildirim için uyarı bir kez gider; yalnız YENİ acil bildirim yeni e-posta üretir. Acil uyarısında ARALIK_SN içinde en çok bir uyarı gider; arada gelen acil bildirimler kaybolmaz, süre dolunca tek e-postada haber verilir.
 - Uygulama şifresi günlüğe, ekrana ve hata metnine asla yazılmaz.
 """
 from __future__ import annotations
@@ -24,7 +24,9 @@ import oncelik as onc
 import risk_analizi as risk
 
 ACIL_PUAN = 8                          # app.KIRMIZI_ALARM_ESIGI ile aynı
-ARALIK_SN = 10 * 60                    # iki uyarı arasındaki en kısa süre
+ARALIK_SN = 3 * 60                     # iki acil uyarısı arasındaki en kısa süre
+YOGUN_ARALIK_SN = 10 * 60              # son bir saatte YOGUN_ESIK acil e-postası gittiyse ara uzar (kötüye kullanım, Gmail günlük sınırı)
+YOGUN_ESIK = 5
 KARANTINA_ARALIK_SN = 60 * 60         # spam şüpheli bildirimler için toplu uyarı arası
 YENIDEN_DENEME_SN = (60, 300, 900)     # geçici hatada (ağ, sunucu) yeniden deneme araları
 ZAMAN_ASIMI_SN = 10
@@ -49,6 +51,7 @@ _kilit = threading.Lock()
 _zamanlayici: dict[str, threading.Timer] = {}  # tür -> sıradaki gönderim
 _zamani: dict[str, float] = {}                 # tür -> sıradaki gönderimin saati
 _son_gonderim: dict[str, float] = {}           # tür -> son gönderim denemesi
+_acil_saatleri: list[float] = []              # son bir saatteki acil gönderimleri
 _bekleyen_sayi: dict[str, int] = {}            # tür -> henüz haber verilmemiş bildirim sayısı
 _isler: list[threading.Thread] = []
 
@@ -221,6 +224,8 @@ def _calistir(tur: str, deneme: int = 0) -> None:
     with _kilit:
         _zamanlayici.pop(tur, None)
         _son_gonderim[tur] = time.time()
+        if tur == ACIL:
+            _acil_saatleri.append(_son_gonderim[tur])
         sayi = max(1, _bekleyen_sayi.get(tur, 0))
     try:
         c = yapilandirma()
@@ -245,6 +250,13 @@ def uyari_turu(k: dict) -> str:
     return ACIL if onc.etkin_oncelik(k) == "Kırmızı" or risk.kayit_risk(k) >= ACIL_PUAN else ""
 
 
+def _aralik(tur: str) -> float:
+    if tur == KARANTINA:
+        return KARANTINA_ARALIK_SN
+    _acil_saatleri[:] = [t for t in _acil_saatleri if time.time() - t < 3600]
+    return YOGUN_ARALIK_SN if len(_acil_saatleri) >= YOGUN_ESIK else ARALIK_SN
+
+
 def _denetle(takip_no: str) -> None:
     try:
         with db.baglanti() as conn:
@@ -257,8 +269,7 @@ def _denetle(takip_no: str) -> None:
                 return                 # acil uyarısı gittikten sonra yapay zekâ karantinaya alırsa ikinci e-posta gitmez
             _haber_verilen.add((tur, takip_no))
             _bekleyen_sayi[tur] = _bekleyen_sayi.get(tur, 0) + 1
-            aralik = KARANTINA_ARALIK_SN if tur == KARANTINA else ARALIK_SN
-            bekle = max(0.0, aralik - (time.time() - _son_gonderim.get(tur, 0.0)))
+            bekle = max(0.0, _aralik(tur) - (time.time() - _son_gonderim.get(tur, 0.0)))
         _planla(tur, bekle)
     except Exception:
         _hata_yaz(H_DIGER)
@@ -290,6 +301,6 @@ def sifirla() -> None:
     with _kilit:
         for t in _zamanlayici.values():
             t.cancel()
-        _zamanlayici.clear(); _zamani.clear(); _son_gonderim.clear(); _bekleyen_sayi.clear()
+        _zamanlayici.clear(); _zamani.clear(); _son_gonderim.clear(); _bekleyen_sayi.clear(); _acil_saatleri.clear()
         _durum.update(_BOS_DURUM)
         _haber_verilen.clear()

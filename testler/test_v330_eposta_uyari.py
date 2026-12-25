@@ -266,6 +266,30 @@ def test_arada_gelenler_sure_dolunca_tek_epostada_haber_verilir(acik, monkeypatc
     assert len(acik.giden) == 2
 
 
+def test_tek_bildirim_sure_dolsa_da_bir_kez_haber_verir(acik, monkeypatch):
+    """v3.30.2: kimse incelemese bile aynı bildirim için e-posta yinelenmez; yeni bildirim için gider."""
+    assert eu.ARALIK_SN == 180
+    monkeypatch.setattr(eu, "ARALIK_SN", 0.2)
+    no = _bildir(ACIL_METIN)
+    assert _bekle(lambda: len(acik.giden) == 1)
+    _dur(1.0)                          # beş aralık boyu
+    for _ in range(3):
+        eu.kontrol_et(no)
+    _dur()
+    assert len(acik.giden) == 1 and not eu.durum_ozeti()["bekleyen"]
+    _bildir(ACIL_METIN, "b")
+    assert _bekle(lambda: len(acik.giden) == 2)
+
+
+def test_saatte_bes_acil_epostadan_sonra_ara_uzar(acik, monkeypatch):
+    monkeypatch.setattr(eu, "ARALIK_SN", 0)
+    for i, h in enumerate("abcde", 1):
+        _bildir(ACIL_METIN, h)
+        assert _bekle(lambda: len(acik.giden) == i)
+    _bildir(ACIL_METIN, "f"); eu.bekle()
+    assert 590 < eu._zamani[eu.ACIL] - time.time() <= 600 and len(acik.giden) == 5
+
+
 # ------------------------------------------------------------- hata kaydı engellemez
 def test_eposta_sunucusu_takilsa_da_bildirim_hemen_kaydedilir(acik):
     acik.kapi = threading.Event()

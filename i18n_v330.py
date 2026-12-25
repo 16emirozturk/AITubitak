@@ -24,13 +24,13 @@ METINLER = {
         "للتفعيل أضف قسم [eposta] إلى Streamlit Secrets. تُحفظ البلاغات حتى من دون بريد إلكتروني.",
         "Açmaq üçün Streamlit Secrets-ə [eposta] bölməsi əlavə olunur. Bildirişlər e-poçt olmadan da saxlanılır."),
     "alıcı sayısı:": ("recipients:", "Empfänger:", "destinataires :", "destinatarios:", "عدد المستلمين:", "alıcı sayı:"),
-    "Acil bildirim gelince yalnızca \"siteye girip bakın\" uyarısı gider; bildirimin içeriği yazılmaz. 10 dakikada en çok bir uyarı gönderilir.": (
-        "When an urgent report arrives, only a \"please check the site\" alert is sent; the report's content is not included. At most one alert is sent every 10 minutes.",
-        "Bei einer dringenden Meldung geht nur der Hinweis \"bitte auf der Seite nachsehen\" hinaus; der Inhalt der Meldung steht nicht darin. Höchstens eine Warnung alle 10 Minuten.",
-        "Quand un signalement urgent arrive, seule l'alerte « consultez le site » est envoyée ; le contenu du signalement n'y figure pas. Une alerte au plus toutes les 10 minutes.",
-        "Cuando llega un aviso urgente solo se envía la alerta \"entre en el sitio\"; no se incluye el contenido del aviso. Como máximo una alerta cada 10 minutos.",
-        "عند وصول بلاغ عاجل يُرسل تنبيه \"ادخل إلى الموقع\" فقط، دون محتوى البلاغ. يُرسل تنبيه واحد على الأكثر كل 10 دقائق.",
-        "Təcili bildiriş gələndə yalnız \"sayta daxil olub baxın\" xəbərdarlığı gedir; bildirişin məzmunu yazılmır. 10 dəqiqədə ən çox bir xəbərdarlıq göndərilir."),
+    "Acil bildirim gelince yalnızca \"siteye girip bakın\" uyarısı gider; bildirimin içeriği yazılmaz. Aynı bildirim için bir kez gider; yeni acil bildirimlerin uyarıları en az 3 dakika arayla gönderilir.": (
+        "When an urgent report arrives, only a \"please check the site\" alert is sent; the report's content is not included. Each report triggers one alert; alerts for new urgent reports are at least 3 minutes apart.",
+        "Bei einer dringenden Meldung geht nur der Hinweis \"bitte auf der Seite nachsehen\" hinaus; der Inhalt der Meldung steht nicht darin. Pro Meldung geht eine Warnung hinaus; Warnungen für neue dringende Meldungen liegen mindestens 3 Minuten auseinander.",
+        "Quand un signalement urgent arrive, seule l'alerte « consultez le site » est envoyée ; le contenu du signalement n'y figure pas. Une seule alerte par signalement ; les alertes pour de nouveaux signalements urgents sont espacées d'au moins 3 minutes.",
+        "Cuando llega un aviso urgente solo se envía la alerta \"entre en el sitio\"; no se incluye el contenido del aviso. Cada aviso genera una sola alerta; las alertas de nuevos avisos urgentes se envían con al menos 3 minutos de diferencia.",
+        "عند وصول بلاغ عاجل يُرسل تنبيه \"ادخل إلى الموقع\" فقط، دون محتوى البلاغ. يُرسل تنبيه واحد لكل بلاغ، ويفصل بين تنبيهات البلاغات العاجلة الجديدة 3 دقائق على الأقل.",
+        "Təcili bildiriş gələndə yalnız \"sayta daxil olub baxın\" xəbərdarlığı gedir; bildirişin məzmunu yazılmır. Eyni bildiriş üçün bir dəfə gedir; yeni təcili bildirişlərin xəbərdarlıqları ən azı 3 dəqiqə fasilə ilə göndərilir."),
     "Karantinaya düşen ama acil destek veya devam ediyor işaretli bildirimler için başlığında \"Spam şüphesi\" yazan toplu bir e-posta gider; saatte en çok bir kez.": (
         "For quarantined reports marked as urgent or ongoing, one combined email with \"Spam şüphesi\" (suspected spam) in the subject is sent, at most once an hour.",
         "Für Meldungen in Quarantäne, die als dringend oder andauernd markiert sind, geht höchstens einmal pro Stunde eine Sammel-E-Mail mit \"Spam şüphesi\" (Spamverdacht) im Betreff hinaus.",

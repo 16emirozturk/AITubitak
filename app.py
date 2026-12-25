@@ -61,7 +61,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.30.1"
+APP_SURUMU = "3.30.2"
 ss = st.session_state
 
 
@@ -1890,7 +1890,7 @@ def _eposta_uyarisi_karti() -> None:
             st.caption("Açmak için Streamlit Secrets'a [eposta] bölümü eklenir. Bildirimler e-posta olmadan da kaydedilir.")
             return
         st.write(f"{_tr('Şu an: ')}{_tr('AÇIK')} · {_tr('alıcı sayısı:')} {d['alici_sayisi']}")
-        st.caption("Acil bildirim gelince yalnızca \"siteye girip bakın\" uyarısı gider; bildirimin içeriği yazılmaz. 10 dakikada en çok bir uyarı gönderilir.")
+        st.caption("Acil bildirim gelince yalnızca \"siteye girip bakın\" uyarısı gider; bildirimin içeriği yazılmaz. Aynı bildirim için bir kez gider; yeni acil bildirimlerin uyarıları en az 3 dakika arayla gönderilir.")
         st.caption("Karantinaya düşen ama acil destek veya devam ediyor işaretli bildirimler için başlığında \"Spam şüphesi\" yazan toplu bir e-posta gider; saatte en çok bir kez.")
         # Düğme önce çalışır ki aşağıdaki durum satırları denemenin sonucunu göstersin.
         denendi = st.button("Deneme e-postası gönder", key="kp_eposta_dene")
