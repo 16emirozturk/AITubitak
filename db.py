@@ -103,6 +103,18 @@ def _degisti() -> None:
             pass
 
 
+ACIL_KANCASI = None   # e-posta uyarısı (v3.30): kayıt yazıldıktan sonra takip koduyla çağrılır (hata asla yayılmaz)
+
+
+def _acil_denetlet(takip_no: str) -> None:
+    kanca = ACIL_KANCASI
+    if kanca:
+        try:
+            kanca(takip_no)
+        except Exception:
+            pass
+
+
 def takip_kodu_uret() -> str:
     return "GO-" + "".join(secrets.choice(_KOD_ALFABESI) for _ in range(10))
 
@@ -349,6 +361,7 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
                     n_resim = sum(1 for e in ekler if e["tur"] == "resim")
                     _islem(conn, takip_no, "Ek eklendi", f"{n_resim} resim, {len(ekler) - n_resim} bağlantı",
                            "Bildirim formu", zaman)
+            _acil_denetlet(takip_no)
             if arka_plan:
                 _ai_baslat(ai_guncelle, takip_no, ai_cfg, maskeli_metin, olay_turu, tekrar_durumu, devam_durumu, acil_destek)
             return {"takip_no": takip_no, "analiz": analiz, "maskelenen": maskelenen, "oneri": oneri, "risk": rs}
@@ -418,6 +431,7 @@ def ai_ek_guncelle(takip_no: str, cfg: dict, ek: str, olay_turu: str, tekrar: st
                 conn.execute("UPDATE bildirimler SET spam_durumu = 'serbest' WHERE takip_no = ?", (takip_no,))
                 _islem(conn, takip_no, "Karantinadan çıkarıldı (otomatik)", "Ek bilgiyle anlamlı içerik geldi",
                        "Yapay zekâ servisi")
+        _acil_denetlet(takip_no)
     except Exception:  # arka plan işi asla uygulamayı etkilemez; ek bilgi zaten kayıtlıdır
         pass
 
@@ -456,6 +470,7 @@ def ai_guncelle(takip_no: str, cfg: dict, maskeli: str, olay_turu: str, tekrar: 
                 _islem(conn, takip_no, "Karantinaya alındı (otomatik)", spam_n, "Yapay zekâ servisi")
             if r["spam_durumu"] == "karantina" and spam_d == "" and not elle:
                 _islem(conn, takip_no, "Karantinadan çıkarıldı (otomatik)", "Yapay zekâ metni anlamlı buldu", "Yapay zekâ servisi")
+        _acil_denetlet(takip_no)
     except Exception:  # arka plan işi asla uygulamayı etkilemez
         try:
             with baglanti() as conn:
@@ -1188,6 +1203,7 @@ def ek_bilgi_ekle(girdi: str, metin: str) -> dict:
                          "WHERE takip_no = ?", (yeni_oneri.seviye, yeni_oneri.gerekce_metni, yeni_oneri.surum, kod))
             _islem(conn, kod, "Öncelik önerisi güncellendi",
                    f"{r['oncelik_onerisi'] or '—'} → {yeni_oneri.seviye}", "Kural tabanlı öneri", zaman)
+    _acil_denetlet(kod)
     ai_cfg = llm_analiz.yapilandirma()
     if ai_cfg:
         ek_args = (ai_cfg, maskeli, r["olay_turu"], r["tekrar_durumu"], r["devam_durumu"], r["acil_destek"])

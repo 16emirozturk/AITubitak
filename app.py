@@ -33,6 +33,7 @@ import kurucu_araclari
 import yonetici_izleme
 import sifreli_yedek
 import uzak_yedek
+import eposta_uyari
 import ekler as ek_mod
 import rapor_modern
 import risk_analizi as risk
@@ -43,6 +44,7 @@ except ImportError:
     yonlendirme = None
 
 db.AI_ARKA_PLAN = True   # yapay zekâ çağrısı bildirim gönderimini bekletmez
+db.ACIL_KANCASI = eposta_uyari.kontrol_et   # acil bildirimde e-posta uyarısı; Secrets'ta [eposta] yoksa hiçbir şey yapmaz
 from sabitler import (ACIL_HATLAR, BIRIMLER, DURUMLAR, ONCELIK_SIRASI, ONCELIKLER, OLAY_TURLERI,
                       ORTAMLAR, SINIFLAR, TEKRARLAR, ZAMANLAR)
 
@@ -59,7 +61,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.29.0"
+APP_SURUMU = "3.30.0"
 ss = st.session_state
 
 
@@ -1875,6 +1877,36 @@ def _aktif_oturumlar_karti() -> None:
                 ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Oturum kapatıldı."; st.rerun()
 
 
+def _eposta_uyarisi_karti() -> None:
+    """v3.30: acil bildirim e-postasının durumu ve deneme düğmesi. Adres ve şifre gösterilmez."""
+    d = eposta_uyari.durum_ozeti()
+    with st.container(border=True):
+        st.markdown("**" + _tr("Acil bildirimde e-posta uyarısı") + "**")
+        if d["hatali_satir"]:
+            st.error(f"{_tr('E-posta uyarısı kapalı: Secrets içindeki [eposta] bölümünde şu satır eksik veya hatalı:')} `{d['hatali_satir']}`")
+            return
+        if not d["etkin"]:
+            st.write(_tr("Şu an: ") + _tr("KAPALI"))
+            st.caption("Açmak için Streamlit Secrets'a [eposta] bölümü eklenir. Bildirimler e-posta olmadan da kaydedilir.")
+            return
+        st.write(f"{_tr('Şu an: ')}{_tr('AÇIK')} · {_tr('alıcı sayısı:')} {d['alici_sayisi']}")
+        st.caption("Acil bildirim gelince yalnızca \"siteye girip bakın\" uyarısı gider; bildirimin içeriği yazılmaz. 10 dakikada en çok bir uyarı gönderilir.")
+        # Düğme önce çalışır ki aşağıdaki durum satırları denemenin sonucunu göstersin.
+        denendi = st.button("Deneme e-postası gönder", key="kp_eposta_dene")
+        if denendi:
+            with st.spinner(_tr("Gönderiliyor…")):
+                ok, mesaj = eposta_uyari.dene()
+            _kurucu_islem("Deneme e-postası gönderildi" if ok else "Deneme e-postası gönderilemedi")
+            (st.success if ok else st.error)(mesaj)
+            d = eposta_uyari.durum_ozeti()
+        st.write(f"{_tr('Son gönderilen e-posta:')} {format_timestamp(d['son_basari'], ss.get('dil', 'Türkçe'))}" if d["son_basari"]
+                 else _tr("Site son açıldığından beri e-posta gönderilmedi."))
+        if d["bekleyen"]:
+            st.caption("Sırada bekleyen bir uyarı var; birkaç dakika içinde gönderilecek.")
+        if d["son_hata"] and not denendi:
+            st.error(f"{_tr('Son gönderim başarısız:')} {_tr(d['son_hata'])} ({format_timestamp(d['son_hata_zamani'], ss.get('dil', 'Türkçe'))})")
+
+
 def sayfa_kurucu_paneli() -> None:
     yonetici_gerekli("Kurucu kontrol paneli")
     st.title("Kurucu kontrol paneli")
@@ -1922,6 +1954,7 @@ def sayfa_kurucu_paneli() -> None:
             if u2.button("Bağlantıyı ve şifre çözmeyi dene", key="kp_uzak_dene"):
                 ok, mesaj = uzak_yedek.dene()
                 (st.success if ok else st.error)(mesaj)
+    _eposta_uyarisi_karti()
     st.subheader("Sistem durumu")
     m = st.columns(4)
     m[0].metric("Toplam bildirim", ozet.get("toplam", 0))

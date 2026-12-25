@@ -237,3 +237,8 @@ api_anahtari = "..."        # kendi anahtarınız; GitHub'a koymayın
 model = ""                  # boş = varsayılan
 ```
 Ayrıntı: `DEGISIKLIKLER_v3.4.0.md`.
+
+## v3.30.0 — Acil bildirimde e-posta uyarısı (isteğe bağlı)
+Kırmızı öncelikli veya risk puanı 8 ve üzeri bir bildirim gelince Secrets'taki alıcılara "siteye girip bakın" e-postası gider;
+bildirimin içeriği yazılmaz. Secrets'ta `[eposta]` bölümü yoksa özellik kapalıdır (örnek: `.streamlit/secrets.toml.example`).
+10 dakikada en çok bir uyarı gönderilir. Kod: `eposta_uyari.py`.

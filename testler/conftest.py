@@ -41,3 +41,14 @@ def _uzak_yedek_sifirla():
         t.cancel()
         uzak_yedek._zamanlayici = None
     db.DEGISIKLIK_KANCASI = None
+
+
+@pytest.fixture(autouse=True)
+def _eposta_uyari_sifirla():
+    """E-posta kancası ve zamanlayıcısı testler arasında sızmasın; hiçbir test gerçek sunucuya bağlanmasın."""
+    import eposta_uyari
+    db.ACIL_KANCASI = None
+    eposta_uyari.sifirla()
+    yield
+    db.ACIL_KANCASI = None
+    eposta_uyari.sifirla()

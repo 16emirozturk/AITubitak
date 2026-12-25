@@ -3328,3 +3328,10 @@ for _k, _ceviri in _V329.items():
     for _language, _v in zip(_V329_DIL, _ceviri, strict=True):
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
 EXACT_ONLY.add("fiziksel")
+
+
+# v3.30: acil bildirimde e-posta uyarısı.
+from i18n_v330 import DILLER as _V330_DIL, METINLER as _V330
+for _k, _ceviri in _V330.items():
+    for _language, _v in zip(_V330_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
