@@ -95,11 +95,12 @@ def test_takip_kodu_dosya_olarak_indirilebilir(temiz_veritabani):
 
 def test_yedek_indirme_dugmesi_kalici(temiz_veritabani):
     at = _app("Yedekleme ve geri yükleme", rol="kurucu").run()
-    [b for b in at.button if b.label == "Şimdi yedek oluştur"][0].click()
+    at.text_input(key="sy_parola1").input("uzun-parola-2026"); at.text_input(key="sy_parola2").input("uzun-parola-2026")
+    [b for b in at.button if b.label == "Şifreli yedek oluştur"][0].click()
     at.run()
-    assert not at.exception and at.session_state["yedek_hazir"]["veri"].startswith(b"SQLite format 3")
+    assert not at.exception and at.session_state["sifreli_yedek_hazir"]["veri"].startswith(b"GOYEDEK1")
     at.run()   # sayfa yeniden çalışınca düğme için veri hâlâ oturumda
-    assert at.session_state["yedek_hazir"]["ad"].endswith(".db")
+    assert at.session_state["sifreli_yedek_hazir"]["ad"].endswith(".goyedek")
 
 
 def test_pdf_indirme_kalici(temiz_veritabani):

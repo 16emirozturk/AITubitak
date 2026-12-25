@@ -36,7 +36,7 @@ streamlit run app.py
 3. Araç tarafından yazdırılan `--- STREAMLIT SECRETS BAŞLANGIÇ ---` ile `--- STREAMLIT SECRETS BİTİŞ ---` arasındaki TOML içeriğini Streamlit Cloud'da **Manage app → Settings → Secrets** alanına yapıştırın. Ayraç satırlarını yapıştırmayın.
 4. Kaydedin ve uygulamayı yeniden başlatın.
 
-Geliştirici testleri için `py -m pip install -r requirements-dev.txt` ve `pytest -q` komutlarını kullanın. Gerçek okul/öğrenci verisi girmeyin; bu sürüm demo/prototiptir.
+Geliştirici testleri için `py -m pip install -r requirements-dev.txt` ve `pytest -q` komutlarını kullanın. Testlerde gerçek okul/öğrenci verisi kullanmayın.
 
 ## Yapı
 | Dosya | Görev |

@@ -201,6 +201,8 @@ def kimlik_dogrula_hesaplar(kullanici: str, parola: str, hesaplar) -> str | None
 
 # ------------------------------------------------------ iki ayrı yönetici rolü
 ROL_ETIKETLERI = {"yonetici": "Yönetici", "kurucu": "Kurucu"}
+_TOTP_HATASI = ("totp_secret geçersiz: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. "
+                "Secrets'taki satırı düzeltin veya silin.")
 
 # Veri minimizasyonu ilkesi: Kurucu teknik/araştırma alanlarını görür ancak
 # bireysel bildirim açıklamalarına, takip kodlarına veya CSV dışa aktarımına erişemez.
@@ -277,8 +279,7 @@ def rol_hesaplarini_yukle(secret_ayarlari) -> tuple[dict[str, dict[str, str]], s
                 sonuc[rol]["totp_secret"] = re.sub(r"[\s-]", "", totp).upper()
             else:
                 # Yalnızca bu hesabın girişi kapanır (parolayla 2. adımsız girilmez); diğer rol etkilenmez.
-                sonuc[rol]["totp_hatasi"] = ("totp_secret geçersiz: Base32 (A-Z, 2-7) ve en az 16 karakter olmalıdır. "
-                                             "Secrets'taki satırı düzeltin veya silin.")
+                sonuc[rol]["totp_hatasi"] = _TOTP_HATASI
 
     if "kurucu" not in sonuc:
         return {}, "[hesaplar.kurucu] bölümünde username ve password_hash zorunludur. Kurucu hesabı tanımlanmalıdır."
@@ -323,7 +324,14 @@ def ogretmen_hesaplarini_yukle(secret_ayarlari, yasakli: set[str] | None = None)
             if not ozet or not _pbkdf2_kaydi_gecerli_mi(ozet):
                 hatalar.append(f"{ad}: password_hash geçersiz veya henüz ayarlanmamış (hesap kapalı).")
             else:
-                sonuc[k] = {"role": "yonetici", "username": ad, "password_hash": ozet, "tur": "ogretmen"}
+                sonuc[k] = {"role": "yonetici", "username": ad, "password_hash": ozet, "tur": "ogretmen",
+                            "bolum": str(anahtar)}
+                totp = str(ayar.get("totp_secret", "") or "").strip()      # v3.27: öğretmenler için de isteğe bağlı 2FA
+                if totp and totp_anahtar_gecerli_mi(totp):
+                    sonuc[k]["totp_secret"] = re.sub(r"[\s-]", "", totp).upper()
+                elif totp:      # geçersiz anahtar yalnızca bu hesabı kapatır; parolayla 2. adımsız girilmez
+                    sonuc[k]["totp_hatasi"] = _TOTP_HATASI
+                    hatalar.append(f"{ad}: {_TOTP_HATASI}")
     return sonuc, hatalar
 
 

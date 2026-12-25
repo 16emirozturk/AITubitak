@@ -3276,3 +3276,10 @@ for _k, _v in _YB_EN.items():
     CATALOG.setdefault(_k, _v)
 for _language, _entries in _YB_CEVIRI.items():
     MULTI_CATALOG[_language].update(_entries)
+
+
+# v3.27: güvenlik ve metin düzeltmeleri. Yeni (güncel) metinler eski karşılıkların önüne geçer.
+from i18n_v327 import DILLER as _V327_DIL, METINLER as _V327
+for _k, _ceviri in _V327.items():
+    for _language, _v in zip(_V327_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v

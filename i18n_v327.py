@@ -1,0 +1,207 @@
+"""v3.27: güvenlik ve metin düzeltmelerinin çevirileri (İngilizce + DE/FR/ES/AR/AZ). i18n.py dosyanın sonunda yükler.
+
+Her satır: Türkçe metin -> (English, Deutsch, Français, Español, العربية, Azərbaycan dili)
+"""
+
+DILLER = ("English", "Deutsch", "Français", "Español", "العربية", "Azərbaycan dili")
+
+METINLER = {
+    "Acil yardım hattı değildir, 7/24 izlenmez. Acil tehlikede 112'yi ara.": (
+        "This is not an emergency line and is not monitored 24/7. In an emergency, call 112.",
+        "Dies ist keine Notrufnummer und wird nicht rund um die Uhr überwacht. Ruf bei akuter Gefahr die 112 an.",
+        "Ce n'est pas une ligne d'urgence et le site n'est pas surveillé 24 h/24. En cas de danger immédiat, appelle le 112.",
+        "No es una línea de emergencia ni se supervisa las 24 horas. En caso de peligro inmediato, llama al 112.",
+        "هذا ليس خط طوارئ ولا تتم مراقبته على مدار الساعة. في حالة الخطر العاجل اتصل بالرقم 112.",
+        "Təcili yardım xətti deyil, 7/24 izlənmir. Təcili təhlükədə 112-yə zəng et."),
+    "Bildirimleri yetkili okul görevlileri inceler. Polise, MEB'e veya başka bir kuruma otomatik bildirim gitmez.": (
+        "Reports are reviewed by authorised school staff. Nothing is sent automatically to the police, the Ministry of Education or any other institution.",
+        "Meldungen werden von befugtem Schulpersonal geprüft. Es geht keine automatische Mitteilung an die Polizei, das Bildungsministerium oder eine andere Stelle.",
+        "Les signalements sont examinés par le personnel scolaire autorisé. Rien n'est transmis automatiquement à la police, au ministère de l'Éducation ou à une autre institution.",
+        "Los reportes los revisa personal escolar autorizado. No se envía ningún aviso automático a la policía, al Ministerio de Educación ni a otra institución.",
+        "يراجع البلاغات موظفو المدرسة المخوّلون. لا يُرسل أي إشعار تلقائي إلى الشرطة أو وزارة التعليم أو أي جهة أخرى.",
+        "Bildirişləri səlahiyyətli məktəb əməkdaşları araşdırır. Polisə, Təhsil Nazirliyinə və ya başqa quruma avtomatik bildiriş getmir."),
+    "Sistem kesin karar vermez. Yanlış uyarı verebilir veya bir olayı kaçırabilir.": (
+        "The system does not make final decisions. It may raise a false alert or miss an incident.",
+        "Das System trifft keine endgültigen Entscheidungen. Es kann falsch warnen oder einen Vorfall übersehen.",
+        "Le système ne prend pas de décision définitive. Il peut donner une fausse alerte ou manquer un incident.",
+        "El sistema no toma decisiones definitivas. Puede dar una falsa alarma o pasar por alto un incidente.",
+        "لا يتخذ النظام قرارًا نهائيًا. قد يعطي تنبيهًا خاطئًا أو يفوته حادث.",
+        "Sistem qəti qərar vermir. Yanlış xəbərdarlıq verə və ya bir hadisəni qaçıra bilər."),
+    "Ad sorulmaz, ancak yazıda veya resimde geçen isimler otomatik gizlenmez.": (
+        "No name is requested, but names that appear in the text or in images are not hidden automatically.",
+        "Es wird kein Name abgefragt, aber Namen im Text oder auf Bildern werden nicht automatisch verborgen.",
+        "Aucun nom n'est demandé, mais les noms présents dans le texte ou les images ne sont pas masqués automatiquement.",
+        "No se pide el nombre, pero los nombres que aparezcan en el texto o en las imágenes no se ocultan automáticamente.",
+        "لا يُطلب الاسم، لكن الأسماء الواردة في النص أو الصور لا تُخفى تلقائيًا.",
+        "Ad soruşulmur, lakin mətndə və ya şəkildə keçən adlar avtomatik gizlədilmir."),
+    "Kayıtlar ABD'deki bir sunucuda tutulur. Site yeniden başlarsa silinebilir, bu yüzden düzenli yedek gerekir.": (
+        "Records are kept on a server in the United States. They may be lost if the site restarts, so regular backups are needed.",
+        "Die Daten liegen auf einem Server in den USA. Bei einem Neustart der Website können sie verloren gehen, daher sind regelmäßige Sicherungen nötig.",
+        "Les données sont conservées sur un serveur aux États-Unis. Elles peuvent être perdues si le site redémarre ; des sauvegardes régulières sont donc nécessaires.",
+        "Los registros se guardan en un servidor de Estados Unidos. Pueden perderse si el sitio se reinicia, por lo que se necesitan copias de seguridad periódicas.",
+        "تُحفظ السجلات على خادم في الولايات المتحدة. قد تُفقد إذا أُعيد تشغيل الموقع، لذلك يلزم نسخ احتياطي منتظم.",
+        "Qeydlər ABŞ-dakı serverdə saxlanılır. Sayt yenidən başlasa silinə bilər, buna görə mütəmadi ehtiyat nüsxə lazımdır."),
+    "Parola, geçici kilit ve telefon kodu gibi korumalar vardır. Bağımsız bir güvenlik testinden geçmemiştir.": (
+        "There are protections such as passwords, temporary lockout and phone codes. The site has not passed an independent security test.",
+        "Es gibt Schutzmaßnahmen wie Passwörter, vorübergehende Sperren und Telefoncodes. Die Website wurde nicht unabhängig auf Sicherheit geprüft.",
+        "Il existe des protections comme le mot de passe, le blocage temporaire et le code téléphonique. Le site n'a pas fait l'objet d'un test de sécurité indépendant.",
+        "Hay protecciones como contraseña, bloqueo temporal y código telefónico. El sitio no ha pasado una prueba de seguridad independiente.",
+        "توجد وسائل حماية مثل كلمة المرور والقفل المؤقت ورمز الهاتف. لم يخضع الموقع لاختبار أمني مستقل.",
+        "Parol, müvəqqəti kilid və telefon kodu kimi qorumalar var. Müstəqil təhlükəsizlik testindən keçməyib."),
+    "Kimlik sormadan bildirim alır (ad, sınıf, telefon istenmez; bildirim zamanı kaydedilir); günde bir bildirim hakkı vardır.": (
+        "Accepts reports without asking for identity (no name, class or phone; the time of the report is recorded); one report per day is allowed.",
+        "Nimmt Meldungen ohne Identitätsabfrage entgegen (kein Name, keine Klasse, kein Telefon; der Zeitpunkt wird gespeichert); eine Meldung pro Tag ist möglich.",
+        "Reçoit des signalements sans demander l'identité (ni nom, ni classe, ni téléphone ; l'heure est enregistrée) ; un signalement par jour est possible.",
+        "Recibe reportes sin pedir la identidad (ni nombre, ni clase, ni teléfono; se registra la hora); se permite un reporte al día.",
+        "يستقبل البلاغات دون طلب الهوية (لا اسم ولا صف ولا هاتف؛ ويُسجَّل وقت البلاغ)؛ ويُسمح ببلاغ واحد يوميًا.",
+        "Kimlik soruşmadan bildiriş qəbul edir (ad, sinif, telefon istənilmir; bildiriş vaxtı qeyd olunur); gündə bir bildiriş hüququ var."),
+    "gerekir. Araştırma ve testlerde gerçek öğrenci verisi kullanmayın.": (
+        "are required. Do not use real student data in research and tests.",
+        "sind erforderlich. Verwende in Forschung und Tests keine echten Schülerdaten.",
+        "sont nécessaires. N'utilisez pas de vraies données d'élèves dans la recherche et les tests.",
+        "son necesarios. No utilice datos reales de estudiantes en investigación ni en pruebas.",
+        "مطلوبة. لا تستخدم بيانات طلاب حقيقية في البحث والاختبارات.",
+        "tələb olunur. Araşdırma və testlərdə real şagird məlumatlarından istifadə etməyin."),
+    "Bu hesap için çok fazla hatalı deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.": (
+        "Too many failed attempts for this account. Please try again in 15 minutes.",
+        "Zu viele fehlgeschlagene Versuche für dieses Konto. Bitte in 15 Minuten erneut versuchen.",
+        "Trop de tentatives échouées pour ce compte. Veuillez réessayer dans 15 minutes.",
+        "Demasiados intentos fallidos para esta cuenta. Inténtelo de nuevo en 15 minutos.",
+        "محاولات خاطئة كثيرة لهذا الحساب. يُرجى المحاولة مرة أخرى بعد 15 دقيقة.",
+        "Bu hesab üçün həddən artıq uğursuz cəhd edilib. 15 dəqiqə sonra yenidən cəhd edin."),
+    "Hesabında telefon kodu açık değilse boş bırak.": (
+        "Leave empty if phone codes are not enabled for your account.",
+        "Leer lassen, wenn der Telefoncode für dein Konto nicht aktiviert ist.",
+        "Laissez vide si le code téléphonique n'est pas activé pour votre compte.",
+        "Déjelo vacío si su cuenta no tiene activado el código telefónico.",
+        "اتركه فارغًا إذا لم يكن رمز الهاتف مفعّلًا لحسابك.",
+        "Hesabında telefon kodu aktiv deyilsə, boş burax."),
+    "Şifreli yedek al": (
+        "Take encrypted backup", "Verschlüsselte Sicherung erstellen", "Créer une sauvegarde chiffrée",
+        "Crear copia cifrada", "إنشاء نسخة احتياطية مشفّرة", "Şifrəli ehtiyat nüsxə al"),
+    "Yedekler yalnızca şifreli indirilir. Parolayı bilen herkes yedekteki bildirimleri açabilir; parolayı yalnızca yetkili kişilerle paylaşın.": (
+        "Backups can only be downloaded encrypted. Anyone who knows the password can open the reports in the backup; share the password only with authorised people.",
+        "Sicherungen können nur verschlüsselt heruntergeladen werden. Wer das Passwort kennt, kann die Meldungen öffnen; gib es nur an befugte Personen weiter.",
+        "Les sauvegardes ne se téléchargent que chiffrées. Toute personne connaissant le mot de passe peut ouvrir les signalements ; ne le partagez qu'avec des personnes autorisées.",
+        "Las copias solo se descargan cifradas. Quien conozca la contraseña puede abrir los reportes; compártala solo con personas autorizadas.",
+        "لا تُنزَّل النسخ الاحتياطية إلا مشفّرة. يمكن لكل من يعرف كلمة المرور فتح البلاغات؛ لا تشاركها إلا مع المخوّلين.",
+        "Ehtiyat nüsxələr yalnız şifrəli endirilir. Parolu bilən hər kəs nüsxədəki bildirişləri aça bilər; parolu yalnız səlahiyyətli şəxslərlə paylaşın."),
+    "Telefon, öğretmenin kendi telefonudur; kurulumu onunla birlikte yapın.": (
+        "The phone is the teacher's own phone; do the setup together with them.",
+        "Verwendet wird das eigene Telefon der Lehrkraft; richtet es gemeinsam ein.",
+        "Le téléphone est celui de l'enseignant ; faites la configuration avec lui.",
+        "El teléfono es el del propio docente; realice la configuración junto con él.",
+        "الهاتف هو هاتف المعلم نفسه؛ أجرِ الإعداد معه.",
+        "Telefon müəllimin öz telefonudur; quraşdırmanı onunla birlikdə edin."),
+    "Canlı kullanım için tamamlanması gerekenler": (
+        "To be completed for live use", "Für den Echtbetrieb noch zu erledigen", "À compléter pour l'utilisation réelle",
+        "Pendiente para el uso real", "ما يجب استكماله للاستخدام الفعلي", "Canlı istifadə üçün tamamlanmalı olanlar"),
+    "Bu maddeleri site kendisi denetleyemez; okul yönetimiyle birlikte tamamlanır.": (
+        "The site cannot check these items itself; they are completed together with the school administration.",
+        "Diese Punkte kann die Website nicht selbst prüfen; sie werden gemeinsam mit der Schulleitung erledigt.",
+        "Le site ne peut pas vérifier ces points lui-même ; ils sont à compléter avec la direction de l'école.",
+        "El sitio no puede comprobar estos puntos por sí mismo; se completan junto con la dirección del centro.",
+        "لا يستطيع الموقع التحقق من هذه البنود بنفسه؛ تُستكمل مع إدارة المدرسة.",
+        "Bu bəndləri sayt özü yoxlaya bilmir; məktəb rəhbərliyi ilə birlikdə tamamlanır."),
+    "Veri sorumlusunun adı ve iletişim bilgisi belirlenmeli; sitedeki aydınlatma metninde şu an boş görünüyor.": (
+        "The data controller's name and contact details must be set; they currently appear blank in the privacy notice on the site.",
+        "Name und Kontaktdaten des Verantwortlichen müssen festgelegt werden; im Datenschutzhinweis der Website sind sie derzeit leer.",
+        "Le nom et les coordonnées du responsable du traitement doivent être définis ; ils sont actuellement vides dans la notice du site.",
+        "Deben definirse el nombre y los datos de contacto del responsable del tratamiento; ahora aparecen vacíos en el aviso del sitio.",
+        "يجب تحديد اسم المسؤول عن البيانات ومعلومات الاتصال به؛ فهي فارغة حاليًا في نص الإيضاح على الموقع.",
+        "Məlumat məsulunun adı və əlaqə məlumatı müəyyən edilməlidir; saytdakı məlumatlandırma mətnində hazırda boş görünür."),
+    "Kayıtların ne kadar saklanacağı ve ne zaman silineceği yazılı olarak belirlenmeli.": (
+        "How long records are kept and when they are deleted must be set out in writing.",
+        "Aufbewahrungsdauer und Löschzeitpunkt der Daten müssen schriftlich festgelegt werden.",
+        "La durée de conservation et la date de suppression des données doivent être fixées par écrit.",
+        "Debe fijarse por escrito cuánto tiempo se conservan los registros y cuándo se eliminan.",
+        "يجب أن تُحدَّد كتابيًا مدة حفظ السجلات وموعد حذفها.",
+        "Qeydlərin nə qədər saxlanacağı və nə vaxt silinəcəyi yazılı şəkildə müəyyən edilməlidir."),
+    "Kayıtlar ABD'deki sunucularda tutulur; yurt dışına veri aktarımı KVKK açısından hukuken değerlendirilmeli.": (
+        "Records are kept on servers in the United States; the transfer of data abroad must be legally assessed under the KVKK.",
+        "Die Daten liegen auf Servern in den USA; die Übermittlung ins Ausland muss nach dem KVKK rechtlich geprüft werden.",
+        "Les données sont conservées sur des serveurs aux États-Unis ; leur transfert à l'étranger doit être évalué juridiquement au regard de la KVKK.",
+        "Los registros se guardan en servidores de Estados Unidos; la transferencia al extranjero debe evaluarse jurídicamente según la KVKK.",
+        "تُحفظ السجلات على خوادم في الولايات المتحدة؛ يجب تقييم نقل البيانات إلى الخارج قانونيًا وفق KVKK.",
+        "Qeydlər ABŞ-dakı serverlərdə saxlanılır; məlumatların xaricə ötürülməsi KVKK baxımından hüquqi qiymətləndirilməlidir."),
+    "Bildirimlere kimin, kaç saat içinde bakacağı belirlenmeli.": (
+        "Who reviews reports, and within how many hours, must be decided.",
+        "Es muss festgelegt werden, wer Meldungen innerhalb welcher Zeit prüft.",
+        "Il faut décider qui examine les signalements et dans quel délai.",
+        "Debe decidirse quién revisa los reportes y en cuántas horas.",
+        "يجب تحديد من يراجع البلاغات وخلال كم ساعة.",
+        "Bildirişlərə kimin, neçə saat ərzində baxacağı müəyyən edilməlidir."),
+    "Acil durumda izlenecek adımlar ve rehberlik servisiyle iş akışı yazılı olmalı.": (
+        "The steps to follow in an emergency and the workflow with the guidance service must be in writing.",
+        "Die Schritte im Notfall und der Ablauf mit dem Beratungsdienst müssen schriftlich vorliegen.",
+        "Les étapes à suivre en cas d'urgence et la procédure avec le service d'orientation doivent être écrites.",
+        "Los pasos en caso de emergencia y el procedimiento con el servicio de orientación deben constar por escrito.",
+        "يجب أن تكون خطوات حالات الطوارئ وسير العمل مع خدمة الإرشاد مكتوبة.",
+        "Təcili halda atılacaq addımlar və psixoloji xidmətlə iş axını yazılı olmalıdır."),
+    "İstismar veya şiddet şüphesinde yasal bildirim yükümlülüğü bu siteden bağımsızdır; yetkili makamlara bildirim geciktirilmemeli.": (
+        "The legal duty to report suspected abuse or violence is independent of this site; notifying the authorities must not be delayed.",
+        "Die gesetzliche Meldepflicht bei Verdacht auf Missbrauch oder Gewalt besteht unabhängig von dieser Website; die Behörden müssen unverzüglich informiert werden.",
+        "L'obligation légale de signaler un soupçon de maltraitance ou de violence est indépendante de ce site ; les autorités doivent être informées sans délai.",
+        "La obligación legal de comunicar sospechas de abuso o violencia es independiente de este sitio; no debe retrasarse el aviso a las autoridades.",
+        "الالتزام القانوني بالإبلاغ عند الاشتباه في إساءة أو عنف مستقل عن هذا الموقع؛ ويجب عدم تأخير إبلاغ الجهات المختصة.",
+        "İstismar və ya zorakılıq şübhəsində qanuni bildirmə öhdəliyi bu saytdan asılı deyil; səlahiyyətli orqanlara bildiriş gecikdirilməməlidir."),
+    "Site bağımsız bir güvenlik testinden geçirilmeli.": (
+        "The site must undergo an independent security test.", "Die Website muss unabhängig auf Sicherheit geprüft werden.",
+        "Le site doit faire l'objet d'un test de sécurité indépendant.", "El sitio debe someterse a una prueba de seguridad independiente.",
+        "يجب إخضاع الموقع لاختبار أمني مستقل.", "Sayt müstəqil təhlükəsizlik testindən keçirilməlidir."),
+    "Öğretmen iki adımlı doğrulama": (
+        "Teacher two-step verification", "Zwei-Schritt-Verifizierung der Lehrkräfte", "Vérification en deux étapes des enseignants",
+        "Verificación en dos pasos de docentes", "التحقق بخطوتين للمعلمين", "Müəllim iki addımlı təsdiqləmə"),
+    "Tüm öğretmen hesaplarında açık.": (
+        "Enabled for all teacher accounts.", "Für alle Lehrkräftekonten aktiviert.", "Activée pour tous les comptes enseignants.",
+        "Activada en todas las cuentas de docentes.", "مفعّل لجميع حسابات المعلمين.", "Bütün müəllim hesablarında aktivdir."),
+    "Bazı öğretmen hesaplarında kapalı. Aşağıdaki bölümden kurabilirsiniz.": (
+        "Off for some teacher accounts. You can set it up in the section below.",
+        "Bei einigen Lehrkräftekonten deaktiviert. Die Einrichtung ist im Abschnitt unten möglich.",
+        "Désactivée pour certains comptes enseignants. Vous pouvez la configurer dans la section ci-dessous.",
+        "Desactivada en algunas cuentas de docentes. Puede configurarla en la sección siguiente.",
+        "غير مفعّل لبعض حسابات المعلمين. يمكنك إعداده من القسم أدناه.",
+        "Bəzi müəllim hesablarında bağlıdır. Aşağıdakı bölmədən qura bilərsiniz."),
+    "Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular ABD'dedir.": (
+        "The application is hosted on Streamlit Community Cloud; the servers are in the United States.",
+        "Die Anwendung wird auf Streamlit Community Cloud gehostet; die Server stehen in den USA.",
+        "L'application est hébergée sur Streamlit Community Cloud ; les serveurs se trouvent aux États-Unis.",
+        "La aplicación está alojada en Streamlit Community Cloud; los servidores están en Estados Unidos.",
+        "التطبيق مستضاف على Streamlit Community Cloud؛ والخوادم موجودة في الولايات المتحدة.",
+        "Tətbiq Streamlit Community Cloud üzərində yerləşir; serverlər ABŞ-dadır."),
+    "- Cihaz jetonu yalnızca özet olarak saklanır; rapora bağlanmaz.": (
+        "- The device token is stored only as a digest and is not linked to the report.",
+        "- Das Gerätetoken wird nur als Prüfwert gespeichert und nicht mit der Meldung verknüpft.",
+        "- Le jeton de l'appareil est conservé uniquement sous forme d'empreinte et n'est pas lié au signalement.",
+        "- El token del dispositivo se guarda solo como resumen y no se vincula al reporte.",
+        "- يُحفظ رمز الجهاز كبصمة فقط ولا يُربط بالبلاغ.",
+        "- Cihaz jetonu yalnız xülasə (heş) kimi saxlanılır; bildirişlə əlaqələndirilmir."),
+    "Günlük bildirim sınırı için cihaz jetonu yalnızca tek yönlü özet olarak tutulur; bildirimle ilişkilendirilmez.": (
+        "For the daily limit, a device token is kept only as a one-way digest and is not linked to any report.",
+        "Für das Tageslimit wird ein Gerätetoken nur als Einweg-Prüfwert gespeichert und mit keiner Meldung verknüpft.",
+        "Pour la limite quotidienne, le jeton de l'appareil est conservé uniquement sous forme d'empreinte à sens unique et n'est lié à aucun signalement.",
+        "Para el límite diario, el token del dispositivo se guarda solo como resumen unidireccional y no se vincula a ningún reporte.",
+        "من أجل الحد اليومي يُحفظ رمز الجهاز كبصمة أحادية الاتجاه فقط ولا يُربط بأي بلاغ.",
+        "Gündəlik limit üçün cihaz jetonu yalnız birtərəfli xülasə (heş) kimi saxlanılır və bildirişlə əlaqələndirilmir."),
+    "4. Bildirim içeriğini yalnızca yetkili Yönetici ve öğretmen hesapları görür. Kurucu ekranlarında bildirim metni gösterilmez; ancak Kurucu'nun aldığı yedek dosyası bildirimleri de içerir.": (
+        "4. Only authorised Administrator and teacher accounts see report content. Founder screens do not show report text; however, the backup file taken by the Founder also contains the reports.",
+        "4. Nur befugte Administrator- und Lehrkräftekonten sehen den Inhalt der Meldungen. Gründeransichten zeigen keinen Meldungstext; die vom Gründer erstellte Sicherungsdatei enthält jedoch auch die Meldungen.",
+        "4. Seuls les comptes administrateur et enseignants autorisés voient le contenu des signalements. Les écrans du fondateur n'affichent pas ce texte ; toutefois, le fichier de sauvegarde du fondateur contient aussi les signalements.",
+        "4. Solo las cuentas autorizadas de administrador y docentes ven el contenido de los reportes. Las pantallas del fundador no muestran ese texto; sin embargo, la copia de seguridad que obtiene el fundador también contiene los reportes.",
+        "4. لا يرى محتوى البلاغات إلا حسابات المدير والمعلمين المخوّلة. لا تعرض شاشات المؤسس نص البلاغات، لكن ملف النسخة الاحتياطية الذي يأخذه المؤسس يحتوي على البلاغات أيضًا.",
+        "4. Bildiriş məzmununu yalnız səlahiyyətli Administrator və müəllim hesabları görür. Təsisçi ekranlarında bildiriş mətni göstərilmir; lakin Təsisçinin aldığı ehtiyat nüsxə bildirişləri də ehtiva edir."),
+    "Bir hesaba çok sayıda hatalı giriş denenirse yalnızca o hesap geçici olarak kilitlenir; hesabın daha önce giriş yaptığı cihaz (yalnızca tek yönlü özeti saklanır) bundan etkilenmez. Oturumlar 30 dakika hareketsizlikte kapanır ve sayfa yetkisi role göredir.": (
+        "If an account receives many failed logins, only that account is temporarily locked; a device the account has already signed in from (kept only as a one-way digest) is not affected. Sessions close after 30 minutes of inactivity and pages are protected by role.",
+        "Bei vielen fehlgeschlagenen Anmeldungen wird nur das betroffene Konto vorübergehend gesperrt; ein Gerät, mit dem das Konto bereits angemeldet war (nur als Einweg-Prüfwert gespeichert), ist nicht betroffen. Sitzungen enden nach 30 Minuten Inaktivität, Seiten sind nach Rolle geschützt.",
+        "En cas de nombreux échecs de connexion, seul le compte visé est temporairement bloqué ; un appareil déjà utilisé par ce compte (conservé uniquement sous forme d'empreinte à sens unique) n'est pas concerné. Les sessions se ferment après 30 minutes d'inactivité et les pages sont protégées par rôle.",
+        "Si una cuenta recibe muchos intentos fallidos, solo esa cuenta se bloquea temporalmente; un dispositivo desde el que ya se inició sesión (guardado solo como resumen unidireccional) no se ve afectado. Las sesiones se cierran tras 30 minutos de inactividad y las páginas se protegen por rol.",
+        "إذا تعرّض حساب لمحاولات دخول خاطئة كثيرة يُقفل ذلك الحساب وحده مؤقتًا؛ ولا يتأثر الجهاز الذي سبق أن سجّل الحساب الدخول منه (تُحفظ بصمته أحادية الاتجاه فقط). تُغلق الجلسات بعد 30 دقيقة من عدم النشاط، والصفحات محمية حسب الدور.",
+        "Bir hesaba çoxlu uğursuz giriş cəhdi olarsa, yalnız həmin hesab müvəqqəti kilidlənir; hesabın əvvəllər daxil olduğu cihaz (yalnız birtərəfli xülasəsi saxlanılır) bundan təsirlənmir. Sessiyalar 30 dəqiqə hərəkətsizlikdən sonra bağlanır, səhifə icazəsi rola görədir."),
+    "Kurucu, Yönetici ve öğretmen hesaplarında isteğe bağlı iki adımlı doğrulama (telefondaki uygulamanın 6 haneli kodu) açılabilir.": (
+        "Optional two-step verification (a 6-digit code from an authenticator app) can be enabled for Founder, Administrator and teacher accounts.",
+        "Für Gründer-, Administrator- und Lehrkräftekonten kann optional eine Zwei-Schritt-Verifizierung (6-stelliger Code aus der App auf dem Telefon) aktiviert werden.",
+        "Une vérification en deux étapes facultative (code à 6 chiffres de l'application du téléphone) peut être activée pour les comptes fondateur, administrateur et enseignants.",
+        "Se puede activar una verificación en dos pasos opcional (código de 6 dígitos de la aplicación del teléfono) en las cuentas de fundador, administrador y docentes.",
+        "يمكن تفعيل التحقق بخطوتين اختياريًا (رمز من 6 أرقام من تطبيق الهاتف) لحسابات المؤسس والمدير والمعلمين.",
+        "Təsisçi, Administrator və müəllim hesablarında istəyə bağlı iki addımlı təsdiqləmə (telefondakı tətbiqin 6 rəqəmli kodu) aktivləşdirilə bilər."),
+}

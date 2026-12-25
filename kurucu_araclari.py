@@ -5,6 +5,17 @@ from datetime import datetime
 
 _ZAMAN = "%Y-%m-%d %H:%M:%S"
 
+VERI_SORUMLUSU_MADDESI = "Veri sorumlusunun adı ve iletişim bilgisi belirlenmeli; sitedeki aydınlatma metninde şu an boş görünüyor."
+CANLI_KULLANIM_MADDELERI = (
+    VERI_SORUMLUSU_MADDESI,
+    "Kayıtların ne kadar saklanacağı ve ne zaman silineceği yazılı olarak belirlenmeli.",
+    "Kayıtlar ABD'deki sunucularda tutulur; yurt dışına veri aktarımı KVKK açısından hukuken değerlendirilmeli.",
+    "Bildirimlere kimin, kaç saat içinde bakacağı belirlenmeli.",
+    "Acil durumda izlenecek adımlar ve rehberlik servisiyle iş akışı yazılı olmalı.",
+    "İstismar veya şiddet şüphesinde yasal bildirim yükümlülüğü bu siteden bağımsızdır; yetkili makamlara bildirim geciktirilmemeli.",
+    "Site bağımsız bir güvenlik testinden geçirilmeli.",
+)
+
 
 def parola_gucu(parola: str) -> list[str]:
     """Eksiklerin listesini döndürür; boş liste = yeterince güçlü."""
@@ -32,7 +43,7 @@ def gun_farki(zaman: str | None, simdi: str) -> float | None:
 def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool, ai_acik: bool,
                     ai_zorla_kapali: bool, son_yedek_gun: float | None, basarisiz_24s: int,
                     bildirim_alimi_acik: bool, db_boyut_mb: float, uzak_yedek: str = "yok",
-                    kurucu_2fa=None, yonetici_2fa=None, gunluk: str | None = None) -> list[dict]:
+                    kurucu_2fa=None, yonetici_2fa=None, ogretmen_2fa: tuple[int, int] | None = None, gunluk: str | None = None) -> list[dict]:
     """Her madde: {"durum": "ok"|"oneri"|"uyari"|"hata", "baslik": ..., "ayrinti": ...}. Gizli bilgi içermez."""
     L = []
 
@@ -55,6 +66,11 @@ def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool,
         elif _d is False:
             ekle("oneri" if _ad == "Yönetici" else "uyari", f"{_ad} iki adımlı doğrulama",
                  "Kapalı. Aşağıdaki bölümden kurabilirsiniz (isteğe bağlı, önerilir).")
+    if ogretmen_2fa and ogretmen_2fa[1]:
+        if ogretmen_2fa[0] == ogretmen_2fa[1]:
+            ekle("ok", "Öğretmen iki adımlı doğrulama", "Tüm öğretmen hesaplarında açık.")
+        else:
+            ekle("oneri", "Öğretmen iki adımlı doğrulama", "Bazı öğretmen hesaplarında kapalı. Aşağıdaki bölümden kurabilirsiniz.")
     if gunluk == "saglam":
         ekle("ok", "Günlük mührü", "Yönetim günlüğünün zincirli imzası tutarlı.")
     elif gunluk == "bozuk":

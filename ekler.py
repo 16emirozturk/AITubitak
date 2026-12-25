@@ -12,6 +12,7 @@ Güvenlik kuralları:
 from __future__ import annotations
 
 import io
+import threading
 import warnings
 from urllib.parse import urlsplit
 
@@ -31,6 +32,9 @@ class EkHata(ValueError):
     """Kullanıcıya gösterilebilir ek hatası (Türkçe mesaj; arayüzde çevrilir)."""
 
 
+_RESIM_KILIDI = threading.Lock()   # v3.26.2: aynı anda tek resim açılır (çok kişi birden yüklerse bellek taşmasın)
+
+
 def resim_isle(veri: bytes) -> bytes:
     """Resmi doğrular ve üst verisi temizlenmiş, küçültülmüş JPEG olarak döndürür."""
     if not veri:
@@ -38,7 +42,7 @@ def resim_isle(veri: bytes) -> bytes:
     if len(veri) > MAKS_RESIM_BAYT:
         raise EkHata("Her resim en çok 5 MB olabilir.")
     try:
-        with warnings.catch_warnings():
+        with _RESIM_KILIDI, warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(veri)) as kontrol:
                 if kontrol.format not in _IZINLI_BICIMLER:
@@ -47,6 +51,7 @@ def resim_isle(veri: bytes) -> bytes:
                     raise EkHata("Resim çözünürlüğü çok yüksek.")
                 kontrol.verify()
             with Image.open(io.BytesIO(veri)) as resim:
+                resim.draft("RGB", (MAKS_KENAR, MAKS_KENAR))   # JPEG küçültülerek açılır; diğer biçimlerde etkisiz
                 resim.load()
                 resim = ImageOps.exif_transpose(resim)
                 if resim.mode in ("RGBA", "LA", "P"):

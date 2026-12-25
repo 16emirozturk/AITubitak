@@ -207,3 +207,19 @@ Kod tabanı statik tarama (pyflakes, bandit), kapsam ölçümü (%74), 176 uç d
 - **Koyu tema, canlı sitede çalışmıyordu:** Streamlit Community Cloud uygulamayı bir iframe içinde açar; tema betiği üst sayfanın belgesini okumaya çalışıp (başka kaynak olduğu için) sessizce duruyordu. Bu yüzden menüden "Dark" seçilince üst şerit koyulaşıyor ama sayfa açık kalıyordu. Betik artık üst belge okunamazsa kendi belgesini kullanır. Başka kaynaktan iframe içinde açılan sayfada (canlıdakine benzer) önce hata yeniden üretildi, sonra düzeltme doğrulandı.
 - Koyu temada durum/öncelik etiketleri (CANLI, Bekliyor, Turuncu vb.) koyu zeminde okunur.
 - Isı haritası hücreleri opak renkle çizilir.
+
+## v3.26.2
+- **Aynı anda çok fotoğraf:** resimler artık sırayla açılır ve JPEG'ler doğrudan küçük boyutta okunur (`ekler.py`). Öncesinde 60 eşzamanlı gönderimin 20'sinde 12 MP fotoğraf varken, belleği 1 GB ile sınırlı test kopyası çöküyordu.
+- **"Kayıt oluşturulamadı" hatası:** aynı anda çok bildirim gelince veritabanı sırası için bekleme süresi 10 saniyeden 30 saniyeye çıkarıldı (`db.py`).
+- Arayüz, metinler ve veritabanı şeması değişmedi. Test: testler/test_v3262_yuk.py.
+
+## v3.27.0
+v3.26.2'deki yük düzeltmelerini de içerir.
+- **Günlük bildirim hakkı:** bir kez bildirim yapan tarayıcı sonraki günlerde de "hakkınız doldu" uyarısı alıyordu; hak artık her gün yenilenir.
+- **Giriş kilidi:** sistem genelindeki 20 hatalı deneme sınırı herkesin girişini kapatıyordu. Kilit artık hesap başınadır (15 dakikada 10 hatalı deneme). Hesabın daha önce giriş yaptığı cihaz ayrı sayılır; başkasının denemeleri o cihazdan girişi engellemez. Sayfayı yenilemek hesap sayacını sıfırlamaz.
+- **Öğretmenlere iki adımlı doğrulama:** `[hesaplar.ogretmenler.<ad>]` bölümüne isteğe bağlı `totp_secret`. Kurulum: Güvenlik merkezi.
+- **Yedek:** şifresiz `.db` indirme kaldırıldı; yalnızca şifreli `.goyedek` indirilir. Eski `.db` yedekleri geri yüklenebilir.
+- **"Deneme verilerini sil" aracı kaldırıldı** (`deneme_verisi.py`).
+- **Metinler:** "Sınırlar" yenilendi; kontrol listesi herkese açık sayfadan Güvenlik merkezine taşındı; gizlilik sayfalarında sunucu yeri, cihaz jetonu ve yedek açıklamaları düzeltildi (7 dil, `i18n_v327.py`).
+- **requirements.txt:** test edilen sürümler üst sınır oldu.
+- Veritabanı şema numarası değişmedi (6): v3.26.x'e geri dönülürse aynı yedekler açılır.

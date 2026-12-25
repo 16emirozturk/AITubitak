@@ -92,10 +92,10 @@ def test_oturum_kilit_sureleri_degisiklige_ugramadi():
     values = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            if node.targets[0].id in {"OTURUM_ZAMAN_ASIMI_SN", "OTURUM_HATALI_ESIK", "OTURUM_KILIT_SN", "GLOBAL_HATALI_ESIK"}:
+            if node.targets[0].id in {"OTURUM_ZAMAN_ASIMI_SN", "OTURUM_HATALI_ESIK", "OTURUM_KILIT_SN", "HESAP_HATALI_ESIK"}:
                 values[node.targets[0].id] = ast.unparse(node.value)
     assert values == {"OTURUM_ZAMAN_ASIMI_SN": "30 * 60", "OTURUM_HATALI_ESIK": "5",
-                      "OTURUM_KILIT_SN": "5 * 60", "GLOBAL_HATALI_ESIK": "20"}
+                      "OTURUM_KILIT_SN": "5 * 60", "HESAP_HATALI_ESIK": "10"}
 
 
 def test_pdf_proje_raporu_hem_yonetici_hem_kurucuya_acik():

@@ -4,13 +4,6 @@ BASLIK = ("Gizlilik ve güvenlik mimarisi", "Privacy and security architecture")
 ALT = ("Hangi verinin toplandığı, nerede durduğu, kime gittiği ve nelerin sınırlı kaldığı bu sayfada açıkça anlatılır.",
        "This page explains what data is collected, where it is kept, who receives it and what the limits are.")
 
-try:      # geçici Kurucu aracı (v3.22) varsa dürüstçe belirtilir; araç kaldırılınca madde kendiliğinden kalkar
-    import deneme_verisi as _dv                                                       # noqa: F401
-    _DENEME = (("Kurucu, yalnızca deneme verilerini temizlemek için, yedek alıp yazılı onay vererek elle silme yapabilir; her silme yönetim günlüğüne yazılır. Otomatik silme yoktur.",
-                "The Founder can delete records manually, only to clear test data, after taking a backup and giving written confirmation; every deletion is written to the administration log. There is no automatic deletion."),)
-except ImportError:
-    _DENEME = ()
-
 SEKMELER = (
     ("Sıfır profil ilkesi", "Zero-profile principle", (
         ("Öğrenciler için hesap, kullanıcı adı, parola veya profil yoktur; bildirim için ad, sınıf, telefon veya e-posta istenmez.",
@@ -19,8 +12,8 @@ SEKMELER = (
          "The only link to a report is a randomly generated private tracking code known only to the person who reported."),
         ("Anonim bildirimde ad, soyad ve sınıf alanları veritabanına hiç yazılmaz.",
          "In anonymous reports the name, surname and class fields are never written to the database."),
-        ("Günlük bildirim sınırı için cihaz jetonu yalnızca tek yönlü özet olarak ve 1 gün tutulur; bildirimle ilişkilendirilmez.",
-         "For the daily limit, a device token is kept only as a one-way digest for 1 day and is not linked to any report."),
+        ("Günlük bildirim sınırı için cihaz jetonu yalnızca tek yönlü özet olarak tutulur; bildirimle ilişkilendirilmez.",
+         "For the daily limit, a device token is kept only as a one-way digest and is not linked to any report."),
         ("Öğrenci sorgu ekranı yalnızca durumu gösterir; açıklama, not ve değerlendirme göstermez.",
          "The student status page shows only the status; it never shows the description, notes or assessments."),
     )),
@@ -31,16 +24,16 @@ SEKMELER = (
          "2. The local rule engine produces a risk score, summary and spam assessment. If an external AI key is configured, the masked text is also sent for analysis (see below)."),
         ("3. Kayıt, uygulamanın SQLite veritabanına yazılır. Her işlem denetim geçmişine eklenir.",
          "3. The record is written to the application's SQLite database. Every action is added to the audit history."),
-        ("4. Yalnızca yetkili Yönetici hesabı bildirim içeriğini görür. Kurucu hesabı bireysel bildirimleri göremez; toplu sayılar ve sistem bakımı için ayrıdır.",
-         "4. Only an authorised Administrator account sees report content. The Founder account cannot see individual reports; it is separate and covers aggregate figures and system maintenance."),
+        ("4. Bildirim içeriğini yalnızca yetkili Yönetici ve öğretmen hesapları görür. Kurucu ekranlarında bildirim metni gösterilmez; ancak Kurucu'nun aldığı yedek dosyası bildirimleri de içerir.",
+         "4. Only authorised Administrator and teacher accounts see report content. Founder screens do not show report text; however, the backup file taken by the Founder also contains the reports."),
         ("5. PDF ve istatistik çıktıları yalnızca toplu sayılardır; açıklama ve takip kodu içermez.",
          "5. PDF and statistics outputs contain only aggregate counts, never descriptions or tracking codes."),
     )),
     ("Güvenlik önlemleri", "Security measures", (
         ("Yönetici, öğretmen ve Kurucu parolaları kaynak kodda değil, sunucu gizli ayarlarında (secrets) PBKDF2-SHA256 özeti olarak tutulur.",
          "Administrator, teacher and Founder passwords are not in the source code; they are kept in server secrets as PBKDF2-SHA256 digests."),
-        ("Hatalı girişlerde geçici kilit, 30 dakikalık oturum zaman aşımı ve rol bazlı sayfa yetkisi uygulanır.",
-         "Failed logins trigger a temporary lockout; sessions expire after 30 minutes and pages are protected by role."),
+        ("Bir hesaba çok sayıda hatalı giriş denenirse yalnızca o hesap geçici olarak kilitlenir; hesabın daha önce giriş yaptığı cihaz (yalnızca tek yönlü özeti saklanır) bundan etkilenmez. Oturumlar 30 dakika hareketsizlikte kapanır ve sayfa yetkisi role göredir.",
+         "If an account receives many failed logins, only that account is temporarily locked; a device the account has already signed in from (kept only as a one-way digest) is not affected. Sessions close after 30 minutes of inactivity and pages are protected by role."),
         ("Tüm veritabanı sorguları parametrelidir; kullanıcı metni arayüzde kaçışlanarak gösterilir.",
          "All database queries are parameterised; user text is escaped when displayed."),
         ("Giriş, dışa aktarım ve yönetim işlemleri denetim günlüğüne yazılır.",
@@ -49,15 +42,15 @@ SEKMELER = (
          "Records are never deleted automatically; quarantine is only a view separation and can be reversed."),
         ("Güvenli yedek geri yükleme, işlemden önce otomatik kopya alır.",
          "Safe backup restore makes an automatic copy before the operation."),
-        ("Kurucu girişi için isteğe bağlı iki adımlı doğrulama (telefondaki doğrulama uygulamasıyla 6 haneli kod) vardır; yönetici hesabı için de açılabilir.",
-         "Optional two-step verification (a 6-digit code from an authenticator app) is available for the Founder login and can also be enabled for the administrator account."),
+        ("Kurucu, Yönetici ve öğretmen hesaplarında isteğe bağlı iki adımlı doğrulama (telefondaki uygulamanın 6 haneli kodu) açılabilir.",
+         "Optional two-step verification (a 6-digit code from an authenticator app) can be enabled for Founder, Administrator and teacher accounts."),
         ("Her öğretmen kendi kullanıcı adı ve parolasıyla girer; faaliyetleri ayrı izlenir ve Kurucu bir hesabı tek tıkla askıya alabilir. Yapay zekâ kimseyi kendiliğinden engellemez, karar Kurucudadır.",
          "Each teacher signs in with their own username and password; activity is monitored per account and the Founder can suspend an account with one click. The AI never blocks anyone by itself; the Founder decides."),
         ("Yönetim günlüğü zincirli bir mühürle korunur: sonradan değiştirilen veya silinen kayıt bütünlük kontrolünde görünür (gizli bir anahtar tanımlıysa kurcalama çok daha zordur).",
          "The administration log is protected by a chained seal: a record that is later altered or removed shows up in the integrity check (tampering is much harder when a secret key is configured)."),
         ("İsteğe bağlı olarak veritabanının şifreli bir kopyası özel bir GitHub deposuna yedeklenir; şifreleme anahtarı yalnızca gizli ayarlarda tutulur.",
          "Optionally, an encrypted copy of the database is backed up to a private GitHub repository; the encryption key is kept only in the secrets."),
-    ) + _DENEME),
+    )),
     ("Yapay zekâ ve veri", "AI and data", (
         ("Harici yapay zekâ (Groq; isteğe bağlı olarak Google Gemini) yalnızca okul yönetimi gizli ayarlara bir API anahtarı eklerse çalışır. Anahtar yoksa hiçbir veri dışarı gönderilmez.",
          "External AI (Groq; optionally Google Gemini) runs only if the school adds an API key to the secrets. Without a key, no data leaves the application."),

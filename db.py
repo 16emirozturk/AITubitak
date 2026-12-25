@@ -72,7 +72,7 @@ def gecen_saat(zaman: str) -> float:
 
 @contextmanager
 def baglanti():
-    conn = sqlite3.connect(DB_YOLU, timeout=10)
+    conn = sqlite3.connect(DB_YOLU, timeout=30)   # v3.26.2: aynı anda çok kayıt gelirse sıra bekle
     conn.row_factory = sqlite3.Row
     degisti = False
     try:
@@ -143,6 +143,8 @@ _EK_SUTUNLAR = {
     ),
     "inceleme_notlari": (("yazar", "TEXT NOT NULL DEFAULT ''"),),
     "islem_gecmisi": (("aktor", "TEXT NOT NULL DEFAULT ''"),),
+    # v3.27: hesap bazlı giriş kilidi (ikisi de tek yönlü özet; boş = eski kayıt / tanınmayan cihaz)
+    "giris_denemeleri": (("hesap", "TEXT NOT NULL DEFAULT ''"), ("cihaz", "TEXT NOT NULL DEFAULT ''")),
 }
 
 
@@ -241,6 +243,9 @@ def hazirla() -> None:
                 kapatildi INTEGER NOT NULL DEFAULT 0,
                 kapatan TEXT NOT NULL DEFAULT ''
             )""")
+
+        conn.execute("CREATE TABLE IF NOT EXISTS guvenilir_cihaz ("
+                     "hesap TEXT NOT NULL, cihaz TEXT NOT NULL, zaman TEXT NOT NULL, PRIMARY KEY (hesap, cihaz))")
 
         for tablo, sutunlar in _EK_SUTUNLAR.items():
             var = {r["name"] for r in conn.execute(f"PRAGMA table_info({tablo})")}
@@ -583,9 +588,58 @@ def istatistik_ozeti(gun: int = 30) -> dict:
 
 
 # ---------------------------------------------- güvenlik: giriş ve denetim kaydı
-def giris_denemesi_kaydet(basarili: bool) -> None:
+def giris_denemesi_kaydet(basarili: bool, hesap: str = "", cihaz: str = "") -> None:
     with baglanti() as conn:
-        conn.execute("INSERT INTO giris_denemeleri (zaman, basarili) VALUES (?, ?)", (simdi(), int(basarili)))
+        conn.execute("INSERT INTO giris_denemeleri (zaman, basarili, hesap, cihaz) VALUES (?, ?, ?, ?)",
+                     (simdi(), int(basarili), hesap, cihaz))
+
+
+# --- v3.27: hesap bazlı kilit. Hatalı denemeler yazılan kullanıcı adına göre sayılır; bir hesaba yapılan saldırı
+# diğer hesapları kilitlemez. Hesabın daha önce giriş yaptığı cihaz ayrı sayılır: başkasının hatalı denemeleri,
+# gerçek sahibini kendi cihazından girmekten alıkoyamaz. Kullanıcı adı ve cihaz yalnızca tuzlu özet olarak yazılır
+# (kullanıcı adı alanına yanlışlıkla parola yazılırsa okunamasın diye).
+def _giris_ozeti(tur: str, deger: str) -> str:
+    import hmac
+    with baglanti() as conn:
+        oku = "SELECT deger FROM sistem_ayar WHERE anahtar = 'giris_tuzu'"
+        satir = conn.execute(oku).fetchone()
+        if satir is None:
+            conn.execute("INSERT OR IGNORE INTO sistem_ayar (anahtar, deger, guncelleme) VALUES ('giris_tuzu', ?, ?)",
+                         (secrets.token_hex(32), simdi()))
+            satir = conn.execute(oku).fetchone()
+        tuz = satir[0]
+    return hmac.new(tuz.encode("utf-8"), f"{tur}|{deger}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def giris_hesap_anahtari(rol: str, kullanici: str) -> str:
+    return _giris_ozeti("hesap", f"{rol}|{(kullanici or '').strip().casefold()}")
+
+
+def giris_cihaz_anahtari(jeton: str | None) -> str:
+    """Tarayıcı jetonunun özeti; jeton yoksa boş. Günlük bildirim hakkındaki özetten farklıdır, eşleştirilemez."""
+    return _giris_ozeti("cihaz", jeton) if jeton and len(jeton) >= 32 else ""
+
+
+def cihaz_guvenilir_mi(hesap: str, cihaz: str) -> bool:
+    if not cihaz:
+        return False
+    with baglanti() as conn:
+        return conn.execute("SELECT 1 FROM guvenilir_cihaz WHERE hesap = ? AND cihaz = ?", (hesap, cihaz)).fetchone() is not None
+
+
+def cihaz_guven(hesap: str, cihaz: str) -> None:
+    """Başarılı girişten sonra çağrılır. Parola/kod istemeyi KALDIRMAZ; yalnızca kilit sayacını ayırır."""
+    if cihaz:
+        with baglanti() as conn:
+            conn.execute("INSERT OR REPLACE INTO guvenilir_cihaz (hesap, cihaz, zaman) VALUES (?, ?, ?)", (hesap, cihaz, simdi()))
+
+
+def hesap_basarisiz_sayisi(hesap: str, cihaz: str = "", dakika: int = 15) -> int:
+    """cihaz boşsa tanınmayan cihazlardan, doluysa yalnızca o güvenilir cihazdan yapılan hatalı denemeler."""
+    with baglanti() as conn:
+        return conn.execute(
+            "SELECT COUNT(*) FROM giris_denemeleri WHERE basarili = 0 AND hesap = ? AND cihaz = ? AND zaman >= ?",
+            (hesap, cihaz, _onceki(dakika))).fetchone()[0]
 
 
 def basarisiz_giris_sayisi(dakika: int = 15) -> int:
@@ -848,7 +902,7 @@ def sonuclanmis_kayitlari_sil(gun: int, aktor: str) -> int:
 # =====================================================================================
 # v2.1 EK: TAM ANONİM AKIŞ (hesap, ad, telefon yok)
 # - Günlük kota: tarayıcıdaki rastgele jetonun SHA-256 özeti + gün saklanır. Jeton kimlikle
-#   ilişkili değildir ve rapora bağlanmaz. Kayıtlar otomatik temizlenmez.
+#   ilişkili değildir ve rapora bağlanmaz. Yeni gün gelince aynı satırın günü güncellenir (v3.27); satır silinmez.
 # - Ek bilgi: takip koduyla, yalnızca bildirimin yapıldığı gün; bekleme süresi ve üst sınır
 #   sunucuda (veritabanında) uygulanır, tarayıcıya güvenilmez.
 # =====================================================================================
@@ -902,7 +956,7 @@ def anonim_hazirla() -> None:
 def anonim_kota_dolu_mu(jeton: str) -> bool:
     """Bu cihaz bugün zaten bildirim gönderdiyse True."""
     ozet, bugun = _jeton_ozeti(jeton), _bugun()
-    with baglanti() as conn:  # salt okunur: eski kayıtlar anonim_bildirim_ekle içinde temizlenir
+    with baglanti() as conn:  # salt okunur
         return conn.execute("SELECT 1 FROM anonim_cihaz WHERE token_ozeti = ? AND gun = ?",
                             (ozet, bugun)).fetchone() is not None
 
@@ -912,10 +966,13 @@ def anonim_bildirim_ekle(jeton: str, *, olay_turu, ortam, zaman_bilgisi, tekrar_
     """Günlük hakkı atomik olarak ayırır, sonra bildirimi tam anonim kaydeder."""
     ozet, bugun = _jeton_ozeti(jeton), _bugun()
     with baglanti() as conn:
-        try:
-            conn.execute("INSERT INTO anonim_cihaz (token_ozeti, gun) VALUES (?, ?)", (ozet, bugun))
-        except sqlite3.IntegrityError:
-            raise AnonimHata("kota", "Günlük bildirim hakkınız dolmuştur.") from None
+        # Tek deyim = atomik. Aynı cihazın önceki güne ait satırı bugüne çekilir; satır zaten bugünse hiçbir şey değişmez.
+        yazilan = conn.execute(
+            "INSERT INTO anonim_cihaz (token_ozeti, gun) VALUES (?, ?) "
+            "ON CONFLICT(token_ozeti) DO UPDATE SET gun = excluded.gun WHERE anonim_cihaz.gun <> excluded.gun",
+            (ozet, bugun)).rowcount
+        if yazilan < 1:
+            raise AnonimHata("kota", "Günlük bildirim hakkınız dolmuştur.")
     try:
         return bildirim_ekle(olay_turu=olay_turu, ortam=ortam, zaman_bilgisi=zaman_bilgisi,
                              tekrar_durumu=tekrar_durumu, aciklama=aciklama, anonim=True, demo=demo,

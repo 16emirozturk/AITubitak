@@ -116,8 +116,11 @@ def test_yedek_hatirlatma_ve_tek_tikla_yedek(temiz_veritabani):
     at = _app("Kurucu kontrol paneli", rol="kurucu"); at.run()
     assert not at.exception
     assert any("Veritabanı yedeği yok" in e.value for e in at.error)
-    _bul(at, "Yedek al ve indir")[0].click().run()
-    assert not at.exception and at.session_state["yedek_hazir"]["veri"][:15] == b"SQLite format 3"
+    _bul(at, "Şifreli yedek al")[0].click().run()      # v3.27: yedek yalnızca şifreli alınır; düğme o sayfayı açar
+    assert not at.exception and at.session_state["ana_menu"] == "Yedekleme ve geri yükleme"
+    at.text_input(key="sy_parola1").input("uzun-parola-2026"); at.text_input(key="sy_parola2").input("uzun-parola-2026")
+    _bul(at, "Şifreli yedek oluştur")[0].click().run()
+    assert not at.exception
     at = _app("Kurucu kontrol paneli", rol="kurucu"); at.run()
     assert not any("Veritabanı yedeği yok" in e.value for e in at.error)
     assert any("Son yedek 0" in s.value for s in at.success)

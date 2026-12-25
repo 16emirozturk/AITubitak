@@ -190,7 +190,7 @@ amaçla kullanılmaz. Otomatik sinyal yalnızca inceleme sırasına yardımcıd�
 
 **Hukuki sebep:** {hukuki}
 
-**Aktarım:** Veriler yetkili okul personeli dışında paylaşılmaz. Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular yurt dışında olabilir. Yapay zekâ analizi açıksa yalnızca maskelenmiş metin ve dört form cevabı yurt dışındaki yapay zekâ servisinde (Groq) işlenir.
+**Aktarım:** Veriler yetkili okul personeli dışında paylaşılmaz. Uygulama Streamlit Community Cloud üzerinde barındırılır; sunucular ABD'dedir. Yapay zekâ analizi açıksa yalnızca maskelenmiş metin ve dört form cevabı yurt dışındaki yapay zekâ servisinde (Groq) işlenir.
 
 **Saklama ve imha:** Bildirimler, inceleme notları, ek bilgiler, önleyici çalışmalar ve denetim geçmişi için 180/360 gün sonunda otomatik silme uygulanmaz. Veriler süre dolduğu için silinmez. Mevzuata uygun saklama-imha politikası, veri sorumlusu ve hukuk danışmanı tarafından ayrıca belirlenmelidir.
 
@@ -221,6 +221,10 @@ def _kvkk_ayarlari() -> tuple[dict, bool]:
             sonuc[k] = _VARSAYILAN_KVKK[k]
             tamam = tamam and k == "sorumlu"
     return sonuc, tamam
+
+
+def veri_sorumlusu_tanimli_mi() -> bool:
+    return bool(_kvkk_ayarlari()[0]["sorumlu"])
 
 
 def aydinlatma_metni() -> tuple[str, bool]:
@@ -266,14 +270,6 @@ def mimari(ai: dict) -> None:
             st.markdown("\n".join(f"- {tr}" for tr, _ in maddeler))
 
 
-try:                                         # geçici Kurucu aracı varsa (v3.22) dürüstçe belirtilir; araç silinince madde kendiliğinden kalkar
-    import deneme_verisi as _dv                                 # noqa: F401
-    _DENEME_SILME_MADDESI = ("- Yalnızca Kurucu, deneme verilerini temizlemek için, yedek alıp yazılı onay vererek elle silme yapabilir; "
-                             "her silme yönetim günlüğüne yazılır.\n")
-except ImportError:
-    _DENEME_SILME_MADDESI = ""
-
-
 def kvkk(yonetici: bool) -> None:
     _baslik("GİZLİLİK", "Gizlilik ve KVKK paneli",
             "Hangi verinin neden toplandığını ve saklama yaklaşımını açıklar. Metinler taslaktır.")
@@ -289,7 +285,7 @@ def kvkk(yonetici: bool) -> None:
         st.markdown("- Formda ad, sınıf, telefon istenmez.\n"
                     "- Açıklamadaki T.C. no, telefon, e-posta, IBAN maskelenir; ham metin saklanmaz.\n"
                     "- Anonim kayıt ve ek bilgi zamanı dakika ve saniye hassasiyetinde kaydedilir.\n"
-                    "- Cihaz jetonu yalnızca özet olarak ve 1 gün saklanır; rapora bağlanmaz.\n"
+                    "- Cihaz jetonu yalnızca özet olarak saklanır; rapora bağlanmaz.\n"
                     "- Öğrenci sorgusunda açıklama, not ve değerlendirme gösterilmez.")
         st.markdown("**Açık riskler (raporda belirtilmeli)**")
         st.markdown("- Serbest metin kişileri dolaylı tanıtabilir; ‘tam anonim’ yerine ‘kimliksizleştirilmiş’ "
@@ -300,5 +296,4 @@ def kvkk(yonetici: bool) -> None:
         st.markdown("**Veri saklama politikası**")
         st.success("Bu sürümde bildirimler, ek bilgiler, inceleme notları, önleyici çalışma kayıtları ve denetim günlüğü 180/360 gün gibi bir süre sonunda otomatik silinmez.")
         st.markdown("- Otomatik veri temizliği ve süreye bağlı kayıt silme kapalıdır.\n- Yönetici ve öğretmen ekranlarında kayıt silme düğmesi yoktur.\n"
-                    + _DENEME_SILME_MADDESI +
                     "- Verileri korumak için düzenli SQLite yedeği alınmalıdır.\n- Bu ayar, mevzuata uygun saklama-imha yükümlülüklerinin yerine geçmez.")

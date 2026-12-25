@@ -120,14 +120,14 @@ def test_giris_akisi_mevcut_kilit_ve_oturum_surelerini_korur():
         and len(node.targets) == 1
         and isinstance(node.targets[0], ast.Name)
         and node.targets[0].id in {
-            "OTURUM_ZAMAN_ASIMI_SN", "OTURUM_HATALI_ESIK", "OTURUM_KILIT_SN", "GLOBAL_HATALI_ESIK"
+            "OTURUM_ZAMAN_ASIMI_SN", "OTURUM_HATALI_ESIK", "OTURUM_KILIT_SN", "HESAP_HATALI_ESIK"
         }
     }
     assert constants == {
         "OTURUM_ZAMAN_ASIMI_SN": "30 * 60",
         "OTURUM_HATALI_ESIK": "5",
         "OTURUM_KILIT_SN": "5 * 60",
-        "GLOBAL_HATALI_ESIK": "20",
+        "HESAP_HATALI_ESIK": "10",
     }
     assert "kimlik_dogrula_rol" in app_source
     assert "yonetici_rol=rol" in app_source
