@@ -3,7 +3,10 @@
 - Streamlit Secrets'ta [eposta] bölümü yoksa tamamen KAPALI; hiçbir yere bağlanmaz.
 - E-postada bildirimin içeriği YOKTUR: metin, takip kodu, isim, resim, puan ve olay türü yazılmaz.
 - Her şey arka planda çalışır; gönderim hatası bildirimin kaydını etkilemez ve öğrenciyi bekletmez.
-- ARALIK_SN içinde en çok bir uyarı gider; arada gelen acil bildirimler kaybolmaz, süre dolunca tek e-postada haber verilir.
+- Karantinaya düşen ama öğrencinin "acil destek" veya "devam ediyor" işaretlediği bildirimler için başlığında
+  "Spam şüphesi" yazan ayrı bir uyarı gider (v3.30.1). Kendi sırası ve daha sıkı sınırı vardır: saatte en çok bir toplu
+  e-posta. Böylece şaka bildirimler posta kutusunu dolduramaz ve gerçek acil uyarısını geciktiremez.
+- Acil uyarısında ARALIK_SN içinde en çok bir uyarı gider; arada gelen acil bildirimler kaybolmaz, süre dolunca tek e-postada haber verilir.
 - Uygulama şifresi günlüğe, ekrana ve hata metnine asla yazılmaz.
 """
 from __future__ import annotations
@@ -22,6 +25,7 @@ import risk_analizi as risk
 
 ACIL_PUAN = 8                          # app.KIRMIZI_ALARM_ESIGI ile aynı
 ARALIK_SN = 10 * 60                    # iki uyarı arasındaki en kısa süre
+KARANTINA_ARALIK_SN = 60 * 60         # spam şüpheli bildirimler için toplu uyarı arası
 YENIDEN_DENEME_SN = (60, 300, 900)     # geçici hatada (ağ, sunucu) yeniden deneme araları
 ZAMAN_ASIMI_SN = 10
 DENEME_ARALIK_SN = 30                  # "Deneme e-postası gönder" düğmesi
@@ -37,12 +41,15 @@ H_AYAR = "E-posta ayarı eksik veya hatalı."
 H_BEKLE = "Yeni deneme için yarım dakika bekleyin."
 
 _EPOSTA = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
-_BOS_DURUM = {"son_basari": "", "son_hata": "", "son_hata_zamani": "", "son_gonderim": 0.0, "son_deneme": 0.0}
+_BOS_DURUM = {"son_basari": "", "son_hata": "", "son_hata_zamani": "", "son_deneme": 0.0}
 _durum = dict(_BOS_DURUM)
-_haber_verilen: set[str] = set()       # aynı bildirim (ek bilgi, yapay zekâ sonucu) ikinci kez uyarı üretmesin
+ACIL, KARANTINA = "acil", "karantina"
+_haber_verilen: set[tuple[str, str]] = set()   # (tür, takip kodu): ek bilgi ve yapay zekâ sonucu aynı uyarıyı yinelemesin
 _kilit = threading.Lock()
-_zamanlayici: threading.Timer | None = None
-_zamani = 0.0
+_zamanlayici: dict[str, threading.Timer] = {}  # tür -> sıradaki gönderim
+_zamani: dict[str, float] = {}                 # tür -> sıradaki gönderimin saati
+_son_gonderim: dict[str, float] = {}           # tür -> son gönderim denemesi
+_bekleyen_sayi: dict[str, int] = {}            # tür -> henüz haber verilmemiş bildirim sayısı
 _isler: list[threading.Thread] = []
 
 
@@ -110,19 +117,26 @@ def durum_ozeti() -> dict:
         c, hatali = None, "eposta"
     return {"etkin": bool(c), "hatali_satir": hatali, "alici_sayisi": len(c["alicilar"]) if c else 0,
             "son_basari": _durum["son_basari"], "son_hata": _durum["son_hata"],
-            "son_hata_zamani": _durum["son_hata_zamani"], "bekleyen": _zamanlayici is not None}
+            "son_hata_zamani": _durum["son_hata_zamani"], "bekleyen": bool(_zamanlayici)}
 
 
 # ------------------------------------------------------------------ gönderim
-def _mesaj(c: dict, deneme: bool = False) -> EmailMessage:
+def _mesaj(c: dict, tur: str = ACIL, deneme: bool = False, sayi: int = 1) -> EmailMessage:
     m = EmailMessage()
     m["From"], m["To"], m["Date"] = c["kullanici"], ", ".join(c["alicilar"]), formatdate(localtime=False)
     if deneme:
         m["Subject"] = "Deneme: e-posta uyarısı çalışıyor"
         govde = "Bu bir denemedir. Acil bir bildirim gelince bu adrese haber verilecek.\n"
     else:
-        m["Subject"] = "Acil bir bildirim var"
-        govde = ("Acil bir bildirim var. Siteye girip Bildirim inceleme sayfasından bakın.\n\n"
+        if tur == KARANTINA:
+            m["Subject"] = f"Spam şüphesi: karantinada {sayi} bildirim var"
+            ilk = (f"Spam şüphesi olan {sayi} bildirim karantinaya ayrıldı. Yapay zekâ veya site kuralları metni anlamsız buldu, "
+                   "ama gönderen acil destek istediğini veya olayın sürdüğünü işaretledi. Büyük olasılıkla şakadır; yine de "
+                   "uygun olduğunuzda Bildirim inceleme sayfasındaki Spam / Karantina sekmesinden bakın.")
+        else:
+            m["Subject"] = "Acil bir bildirim var"
+            ilk = "Acil bir bildirim var. Siteye girip Bildirim inceleme sayfasından bakın."
+        govde = (f"{ilk}\n\n"
                  f"Site: {c['adres']}\nSaat: {db.simdi(saate_yuvarla=True)[11:16]} civarı\n\n"
                  "Gizlilik için bildirimin içeriği bu e-postaya yazılmaz.\n")
     m.set_content(govde + "Bu e-posta otomatik gönderildi.\n")
@@ -190,53 +204,62 @@ def dene() -> tuple[bool, str]:
 
 
 # ------------------------------------------------------------------ zamanlama
-def _planla(bekle: float, deneme: int = 0) -> None:
-    global _zamanlayici, _zamani
+def _planla(tur: str, bekle: float, deneme: int = 0) -> None:
     with _kilit:
         hedef = time.time() + bekle
-        if _zamanlayici is not None:
-            if _zamani <= hedef:
+        if tur in _zamanlayici:
+            if _zamani[tur] <= hedef:
                 return                 # daha erken gidecek bir uyarı zaten sırada; bu bildirimi de o haber verir
-            _zamanlayici.cancel()
-        t = threading.Timer(bekle, _calistir, args=(deneme,))
+            _zamanlayici[tur].cancel()
+        t = threading.Timer(bekle, _calistir, args=(tur, deneme))
         t.daemon = True
-        _zamanlayici, _zamani = t, hedef
+        _zamanlayici[tur], _zamani[tur] = t, hedef
         t.start()
 
 
-def _calistir(deneme: int = 0) -> None:
-    global _zamanlayici
+def _calistir(tur: str, deneme: int = 0) -> None:
     with _kilit:
-        _zamanlayici = None
-        _durum["son_gonderim"] = time.time()
+        _zamanlayici.pop(tur, None)
+        _son_gonderim[tur] = time.time()
+        sayi = max(1, _bekleyen_sayi.get(tur, 0))
     try:
         c = yapilandirma()
         if c:
-            _gonder_ve_yaz(c, _mesaj(c))
+            _gonder_ve_yaz(c, _mesaj(c, tur, sayi=sayi))
+            with _kilit:               # gönderim sürerken gelenler sonraki e-postaya sayılır
+                _bekleyen_sayi[tur] = max(0, _bekleyen_sayi.get(tur, 0) - sayi)
     except GonderimHatasi as exc:
         if not exc.kalici and deneme < len(YENIDEN_DENEME_SN):
-            _planla(YENIDEN_DENEME_SN[deneme], deneme + 1)
+            _planla(tur, YENIDEN_DENEME_SN[deneme], deneme + 1)
     except Exception:
         _hata_yaz(H_DIGER)
 
 
-def acil_mi(k: dict) -> bool:
-    return (k.get("durum") == "İnceleme bekliyor" and not risk.karantinada_mi(k)
-            and (onc.etkin_oncelik(k) == "Kırmızı" or risk.kayit_risk(k) >= ACIL_PUAN))
+def uyari_turu(k: dict) -> str:
+    """Kayıt için gereken uyarı: ACIL, KARANTINA veya "" (uyarı yok). Yetkilinin elle ayırdığı kayıtta uyarı yoktur."""
+    if k.get("durum") != "İnceleme bekliyor":
+        return ""
+    if risk.karantinada_mi(k):
+        elle = k.get("spam_nedeni") == risk.SPAM_NEDENI_YETKILI
+        return KARANTINA if not elle and risk.acil_isaretli_karantina([k]) else ""
+    return ACIL if onc.etkin_oncelik(k) == "Kırmızı" or risk.kayit_risk(k) >= ACIL_PUAN else ""
 
 
 def _denetle(takip_no: str) -> None:
     try:
         with db.baglanti() as conn:
             r = conn.execute("SELECT * FROM bildirimler WHERE takip_no = ?", (takip_no,)).fetchone()
-        if r is None or not acil_mi(dict(r)):
+        tur = uyari_turu(dict(r)) if r is not None else ""
+        if not tur:
             return
         with _kilit:
-            if takip_no in _haber_verilen:
-                return
-            _haber_verilen.add(takip_no)
-            bekle = max(0.0, ARALIK_SN - (time.time() - _durum["son_gonderim"]))
-        _planla(bekle)
+            if (tur, takip_no) in _haber_verilen or (ACIL, takip_no) in _haber_verilen:
+                return                 # acil uyarısı gittikten sonra yapay zekâ karantinaya alırsa ikinci e-posta gitmez
+            _haber_verilen.add((tur, takip_no))
+            _bekleyen_sayi[tur] = _bekleyen_sayi.get(tur, 0) + 1
+            aralik = KARANTINA_ARALIK_SN if tur == KARANTINA else ARALIK_SN
+            bekle = max(0.0, aralik - (time.time() - _son_gonderim.get(tur, 0.0)))
+        _planla(tur, bekle)
     except Exception:
         _hata_yaz(H_DIGER)
 
@@ -262,12 +285,11 @@ def bekle(zaman_asimi: float = 10) -> None:
 
 
 def sifirla() -> None:
-    global _zamanlayici
     bekle(5)
     _isler.clear()
     with _kilit:
-        if _zamanlayici is not None:
-            _zamanlayici.cancel()
-        _zamanlayici = None
+        for t in _zamanlayici.values():
+            t.cancel()
+        _zamanlayici.clear(); _zamani.clear(); _son_gonderim.clear(); _bekleyen_sayi.clear()
         _durum.update(_BOS_DURUM)
         _haber_verilen.clear()

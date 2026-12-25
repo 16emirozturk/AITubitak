@@ -111,7 +111,7 @@ def test_acil_bildirimde_eposta_gider(acik, kw):
 
 def test_acil_olmayan_ve_karantinadaki_bildirimde_gitmez(acik):
     _bildir("Sınıfta huzursuz oluyorum.")
-    _bildir("asdfgh", "b", acil_destek="Evet")
+    _bildir("asdfgh", "b")
     _dur()
     assert not acik.baglanan
 
@@ -157,6 +157,91 @@ def test_ek_bilgi_acile_cevirirse_gider_ve_ayni_bildirim_iki_kez_haber_vermez(ac
     assert len(acik.giden) == 1
 
 
+# ------------------------------------------------------------- karantina (v3.30.1)
+@pytest.mark.parametrize("kw", [dict(acil_destek="Evet"), dict(devam_durumu="Evet")])
+def test_karantinadaki_acil_isaretli_bildirimde_ayri_uyari_gider(acik, kw):
+    no = _bildir("asdfgh", **kw)
+    assert _bekle(lambda: acik.giden)
+    _dur()
+    m, = acik.giden
+    assert m["Subject"] == "Spam şüphesi: karantinada 1 bildirim var"
+    assert "Spam / Karantina" in m.get_content() and "asdfgh" not in m.get_content() and no not in m.as_string()
+
+
+def test_yapay_zeka_karantinaya_alirsa_isaretli_bildirimde_uyari_gider(acik, monkeypatch):
+    """Metinde risk sözcüğü yok, yalnız 'devam ediyor' işaretli; yapay zekâ spam diyor."""
+    monkeypatch.setattr(db, "AI_ARKA_PLAN", True)
+    monkeypatch.setenv("GUVENLI_OKUL_AI_SAGLAYICI", "groq")
+    monkeypatch.setenv("GUVENLI_OKUL_AI_ANAHTAR", "gsk_SENTETIK_1234567")
+    monkeypatch.setattr(llm, "analiz_et", lambda *a, **k: llm.LlmSonuc(1, "", True, "Anlamsız.", "groq:x"))
+    no = _bildir("mavi kapı uçan patates masa", devam_durumu="Evet")
+    db.ai_bekle(10)
+    assert next(k for k in db.kayitlari_getir() if k["takip_no"] == no)["spam_durumu"] == "karantina"
+    assert _bekle(lambda: acik.giden) and acik.giden[0]["Subject"].startswith("Spam şüphesi")
+
+
+def test_acil_uyarisi_gittiyse_karantina_icin_ikinci_eposta_gitmez(acik, monkeypatch):
+    monkeypatch.setattr(db, "AI_ARKA_PLAN", True)
+    monkeypatch.setenv("GUVENLI_OKUL_AI_SAGLAYICI", "groq")
+    monkeypatch.setenv("GUVENLI_OKUL_AI_ANAHTAR", "gsk_SENTETIK_1234567")
+    kapi = threading.Event()
+
+    def analiz(*a, **k):
+        kapi.wait(10)
+        return llm.LlmSonuc(1, "", True, "Anlamsız.", "groq:x")
+    monkeypatch.setattr(llm, "analiz_et", analiz)
+    _bildir("mavi kapı uçan patates masa", acil_destek="Evet")
+    assert _bekle(lambda: len(acik.giden) == 1) and acik.giden[0]["Subject"] == "Acil bir bildirim var"
+    kapi.set(); db.ai_bekle(10); _dur()
+    assert len(acik.giden) == 1
+
+
+def test_saka_bildirimler_gercek_acil_uyarisini_geciktirmez(acik):
+    for h in "abcde":
+        _bildir("asdfgh", h, acil_destek="Evet")
+    assert _bekle(lambda: len(acik.giden) == 1)
+    _bildir(ACIL_METIN, "z")
+    assert _bekle(lambda: len(acik.giden) == 2)
+    assert [m["Subject"] for m in acik.giden] == ["Spam şüphesi: karantinada 1 bildirim var", "Acil bir bildirim var"]
+
+
+def test_spam_yagmuru_kutuyu_doldurmaz_tek_toplu_eposta_gider(acik, monkeypatch):
+    monkeypatch.setattr(eu, "KARANTINA_ARALIK_SN", 1.5)
+    _bildir("asdfgh", "a", acil_destek="Evet")
+    assert _bekle(lambda: len(acik.giden) == 1)
+    for i in range(12):
+        db.anonim_bildirim_ekle(f"{i:048d}", olay_turu="Diğer", ortam="Sınıfta", zaman_bilgisi="Bugün", tekrar_durumu="Bir kez oldu",
+                                aciklama="asdfgh", devam_durumu="Evet", acil_destek="Evet")
+    assert len(acik.giden) == 1
+    assert _bekle(lambda: len(acik.giden) == 2)
+    _dur(1.7)
+    assert [m["Subject"] for m in acik.giden][1:] == ["Spam şüphesi: karantinada 12 bildirim var"]
+
+
+def test_spam_siniri_saatte_bir(acik):
+    _bildir("asdfgh", "a", acil_destek="Evet")
+    assert _bekle(lambda: acik.giden)
+    _bildir("asdfgh", "b", acil_destek="Evet"); eu.bekle()
+    assert 3500 < eu._zamani[eu.KARANTINA] - time.time() <= 3600 and len(acik.giden) == 1
+
+
+def test_gonderilemeyen_toplu_uyarida_sayi_kaybolmaz(acik, monkeypatch):
+    monkeypatch.setattr(eu, "YENIDEN_DENEME_SN", (0.4,))
+    acik.baglanti_hatasi = OSError("x")
+    _bildir("asdfgh", "a", acil_destek="Evet")
+    assert _bekle(lambda: eu.durum_ozeti()["son_hata"])
+    _bildir("asdfgh", "b", acil_destek="Evet"); acik.baglanti_hatasi = None
+    assert _bekle(lambda: acik.giden) and "karantinada 2 bildirim" in acik.giden[0]["Subject"]
+
+
+def test_yetkilinin_elle_ayirdigi_kayitta_uyari_yok(acik, monkeypatch):
+    db.ACIL_KANCASI = None
+    no = _bildir("Sınıfta huzursuz oluyorum.", acil_destek="Evet")
+    db.spam_durumu_degistir(no, "karantina", "okul_yonetici")
+    eu.kontrol_et(no); _dur()
+    assert not acik.baglanan
+
+
 # ------------------------------------------------------------- hız sınırı
 def test_yogun_anda_tek_eposta_gider_kalani_sirada_bekler(acik):
     for h in "abcdefgh":
@@ -167,7 +252,7 @@ def test_yogun_anda_tek_eposta_gider_kalani_sirada_bekler(acik):
     # İlk e-posta çıktıktan sonra gelen bildirim kaybolmaz: süre dolunca gidecek uyarı sırada.
     _bildir(ACIL_METIN, "z"); eu.bekle()
     assert len(acik.giden) == 1 and eu.durum_ozeti()["bekleyen"]
-    assert 0 < eu._zamani - time.time() <= eu.ARALIK_SN
+    assert 0 < eu._zamani[eu.ACIL] - time.time() <= eu.ARALIK_SN
 
 
 def test_arada_gelenler_sure_dolunca_tek_epostada_haber_verilir(acik, monkeypatch):

@@ -31,6 +31,13 @@ METINLER = {
         "Cuando llega un aviso urgente solo se envía la alerta \"entre en el sitio\"; no se incluye el contenido del aviso. Como máximo una alerta cada 10 minutos.",
         "عند وصول بلاغ عاجل يُرسل تنبيه \"ادخل إلى الموقع\" فقط، دون محتوى البلاغ. يُرسل تنبيه واحد على الأكثر كل 10 دقائق.",
         "Təcili bildiriş gələndə yalnız \"sayta daxil olub baxın\" xəbərdarlığı gedir; bildirişin məzmunu yazılmır. 10 dəqiqədə ən çox bir xəbərdarlıq göndərilir."),
+    "Karantinaya düşen ama acil destek veya devam ediyor işaretli bildirimler için başlığında \"Spam şüphesi\" yazan toplu bir e-posta gider; saatte en çok bir kez.": (
+        "For quarantined reports marked as urgent or ongoing, one combined email with \"Spam şüphesi\" (suspected spam) in the subject is sent, at most once an hour.",
+        "Für Meldungen in Quarantäne, die als dringend oder andauernd markiert sind, geht höchstens einmal pro Stunde eine Sammel-E-Mail mit \"Spam şüphesi\" (Spamverdacht) im Betreff hinaus.",
+        "Pour les signalements en quarantaine marqués comme urgents ou en cours, un e-mail groupé dont l'objet indique « Spam şüphesi » (spam présumé) est envoyé, au plus une fois par heure.",
+        "Para los avisos en cuarentena marcados como urgentes o en curso se envía un correo conjunto con \"Spam şüphesi\" (posible spam) en el asunto, como máximo una vez por hora.",
+        "للبلاغات الموجودة في الحجر والمشار إليها كعاجلة أو مستمرة تُرسل رسالة مجمّعة عنوانها \"Spam şüphesi\" (اشتباه رسائل مزعجة)، مرة واحدة على الأكثر كل ساعة.",
+        "Karantinə düşən, amma təcili dəstək və ya davam edir kimi işarələnmiş bildirişlər üçün başlığında \"Spam şüphesi\" (spam şübhəsi) yazılan toplu e-poçt gedir; saatda ən çox bir dəfə."),
     "Deneme e-postası gönder": ("Send a test email", "Test-E-Mail senden", "Envoyer un e-mail de test", "Enviar un correo de prueba",
                                 "إرسال رسالة تجريبية", "Sınaq e-poçtu göndər"),
     "Gönderiliyor…": ("Sending…", "Wird gesendet…", "Envoi en cours…", "Enviando…", "جارٍ الإرسال…", "Göndərilir…"),

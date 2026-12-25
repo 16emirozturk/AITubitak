@@ -61,7 +61,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.30.0"
+APP_SURUMU = "3.30.1"
 ss = st.session_state
 
 
@@ -1891,6 +1891,7 @@ def _eposta_uyarisi_karti() -> None:
             return
         st.write(f"{_tr('Şu an: ')}{_tr('AÇIK')} · {_tr('alıcı sayısı:')} {d['alici_sayisi']}")
         st.caption("Acil bildirim gelince yalnızca \"siteye girip bakın\" uyarısı gider; bildirimin içeriği yazılmaz. 10 dakikada en çok bir uyarı gönderilir.")
+        st.caption("Karantinaya düşen ama acil destek veya devam ediyor işaretli bildirimler için başlığında \"Spam şüphesi\" yazan toplu bir e-posta gider; saatte en çok bir kez.")
         # Düğme önce çalışır ki aşağıdaki durum satırları denemenin sonucunu göstersin.
         denendi = st.button("Deneme e-postası gönder", key="kp_eposta_dene")
         if denendi:
