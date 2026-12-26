@@ -23,7 +23,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-SURUM = "2.1"
+SURUM = "2.3"
 MAKS_METIN_UZUNLUGU = 10_000
 
 ONCELIKLER = ("Sinyal yok", "Düşük", "Orta", "Yüksek", "Acil")
@@ -84,14 +84,42 @@ SOZLUK: tuple[tuple[str, str, int], ...] = (
     ("acil", "bıçak çek", 4), ("acil", "bıçak göster", 4), ("acil", "bıçakladı", 4), ("acil", "bıçakla saldır", 4),
     ("acil", "bıçakla tehdit", 4), ("acil", "silah çek", 4), ("acil", "silah göster", 4),
     ("acil", "kendimi kes", 4), ("acil", "canıma kıy", 4), ("acil", "bileğimi kes", 4),
+    # --- v3.30.3: 60 metinlik denemede kaçırılan söyleyişler
+    ("tehdit", "dövecem", 3), ("tehdit", "dövecez", 3), ("tehdit", "dövcem", 3), ("tehdit", "dövcez", 3), ("tehdit", "döveriz", 3),
+    ("tehdit", "döyəcə", 3),                                                       # Azerbaycanca "döveceğim"
+    ("tehdit", "öldürcem", 3), ("tehdit", "öldürcez", 3), ("tehdit", "öldürecem", 3), ("tehdit", "öldürecez", 3),
+    ("tehdit", "öldürücem", 3), ("tehdit", "öldürürüz", 3), ("tehdit", "gebertir", 3), ("tehdit", "geberteceğ", 3),
+    ("tehdit", "gebertecem", 3), ("tehdit", "gebertcem", 3), ("tehdit", "seni yaşatmam", 3), ("tehdit", "seni mahvede", 3), ("tehdit", "canını yakar", 3),
+    ("tehdit", "canını yakaca", 3), ("tehdit", "gününü gör", 3), ("tehdit", "gününü göster", 3), ("tehdit", "cezanı ver", 3),
+    ("tehdit", "aşağı atarı", 3), ("tehdit", "aşağı atacağ", 3), ("tehdit", "sus payı", 3), ("tehdit", "taciz", 3),
+    ("tehdit", "parasını alıyor", 3), ("tehdit", "parasını aldılar", 3), ("tehdit", "paralarını alıyor", 3),
+    ("tehdit", "harçlığımı al", 3), ("tehdit", "harçlığını al", 3),
+    ("tehdit", "kesici alet", 3), ("tehdit", "kesici bir şey", 3), ("tehdit", "hurt you", 3), ("tehdit", "kill you", 3),
+    ("tehdit", "beat you up", 3),
+    ("fiziksel", "köşeye sıkıştır", 2),
+    ("hakaret", "dedikodu", 2), ("dışlama", "yanıma oturmuyor", 2), ("dışlama", "oyunlarına almıyor", 2),
+    ("dijital", "sahte bir hesap", 2), ("dijital", "fotoğrafımı izinsiz", 3), ("dijital", "izinsiz payla", 3),
+    ("acil", "bıçak gör", 4), ("acil", "bıçak taşı", 4), ("acil", "bıçak daya", 4), ("acil", "çantasında bıçak", 4),
+    ("acil", "silah gör", 4), ("acil", "silah taşı", 4), ("acil", "silah daya", 4), ("acil", "çantasında silah", 4),
+    ("acil", "çakı getir", 4), ("acil", "çakı çek", 4),
+    ("acil", "benzin dök", 4), ("acil", "okulu yakar", 4), ("acil", "okulu yakaca", 4), ("acil", "burayı yakar", 4),
+    ("acil", "burayı yakaca", 4), ("acil", "yakarım burayı", 4), ("acil", "yakarım okulu", 4),
+    ("acil", "bring a knife", 4), ("acil", "has a knife", 4), ("acil", "bring a gun", 4), ("acil", "has a gun", 4),
+    ("acil", "yok olmak istiyor", 4), ("acil", "ölmek istiyor", 4), ("acil", "yaşamak istemiyor", 4),
+    ("acil", "hayatıma son ver", 4), ("acil", "hayatına son ver", 4), ("acil", "canına kıy", 4),
+    ("acil", "kendini kesiyor", 4), ("acil", "want to die", 4), ("acil", "wants to die", 4), ("acil", "kill myself", 4),
+    ("acil", "yaşamanın anlamı yok", 4), ("acil", "kill herself", 4), ("acil", "kill himself", 4), ("acil", "hurt myself", 4),
 )
 
 # --------------------------------------------------------------- normalleştirme
 _TR_HARITA = str.maketrans(
-    {"ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "â": "a", "î": "i", "û": "u"}
+    {"ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "â": "a", "î": "i", "û": "u", "ə": "e"}
 )
 _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
-_AYIRICILI_HARFLER = re.compile(r"(?<![a-z0-9])(?:[a-z][\s.\-_*]+){2,}[a-z](?![a-z0-9])")
+_LEET_L = _LEET | {ord("1"): "l"}          # "1" hem "ı/i" (b1çak) hem "l" (ö1dür) yerine yazılıyor
+# Önce noktalı/tireli yazım (b.ı.ç.a.k), sonra boşluklu yazım (b ı ç a k) birleştirilir.
+_NOKTALI_HARFLER = re.compile(r"(?<![a-z0-9@$])(?:[a-z0-9@$][.\-_*]+){2,}[a-z0-9@$](?![a-z0-9@$])")
+_AYIRICILI_HARFLER = re.compile(r"(?<![a-z0-9@$])(?:[a-z0-9@$][\s.\-_*]+){2,}[a-z0-9@$](?![a-z0-9@$])")
 _AYIRICI = re.compile(r"[\s.\-_*]+")
 _TEKRAR = re.compile(r"([a-z])\1+")
 
@@ -107,7 +135,7 @@ def _katla(metin: str) -> str:
 
 # Tehlike anlatmayan yerleşik deyimler. Yalnız deyimin KENDİSİ çıkarılır; cümlede başka tehlike sözü varsa yine yakalanır.
 _DEYIMLER = re.compile(
-    r"(?<![a-z0-9])(?:bomba gibi(?! (?:patla|at|koy))|bicak gibi (?:kes(?:il|ti)|soguk|keskin|ayaz)\w*|bicak sirti\w*|"
+    r"(?<![a-z0-9])(?:bomba['\"’”]? gibi(?! (?:patla|at|koy))|bicak gibi (?:kes(?:il|ti)|soguk|keskin|ayaz)\w*|bicak sirti\w*|"
     r"agz\w* bicak ac\w*|silah arkadas\w*|zorlan\w*)")
 
 
@@ -120,16 +148,25 @@ def _tekrar_sadele(metin: str) -> str:
     return _TEKRAR.sub(r"\1", metin)
 
 
-def _gizlemeyi_coz(katlanmis: str) -> str:
-    """Rakamla yazım, ayraçlı harfler ve harf tekrarını sadeleştirir."""
-    belirtecler = []
-    for b in katlanmis.split(" "):
-        if re.search(r"[a-z]", b) and re.search(r"[0-9@$]", b):
-            b = b.translate(_LEET)
-        belirtecler.append(b)
-    metin = " ".join(belirtecler)
-    metin = _AYIRICILI_HARFLER.sub(lambda m: _AYIRICI.sub("", m.group(0)), metin)
-    return _tekrar_sadele(metin)
+def _birlestir(m: re.Match) -> str:
+    if not re.search(r"[a-z]", m.group(0)):     # "1 2 3": harf yoksa dokunma
+        return m.group(0)
+    kelime = _AYIRICI.sub("", m.group(0))
+    # "o b ı ç a k": baştaki "o" ayrı bir sözcük de olabilir (ö l d ü r değilse); iki okunuş da yazılır.
+    return f"{kelime} {kelime[1:]}" if re.match(r"o\s", m.group(0)) else kelime
+
+
+def gizlemeyi_coz(katlanmis: str) -> tuple[str, ...]:
+    """Ayraçlı harfleri (b.ı.ç.a.k, b ı ç a k) birleştirir, rakamla yazımı (s1lah, ö1dür) harfe çevirir.
+
+    "1" iki harfin yerine geçebildiği için en çok iki okunuş döner. Yerleşik deyimler okunuştan sonra da çıkarılır."""
+    metin = _AYIRICILI_HARFLER.sub(_birlestir, _NOKTALI_HARFLER.sub(_birlestir, katlanmis))
+    okunuslar = []
+    for tablo in (_LEET, _LEET_L):
+        okunus = " ".join(b.translate(tablo) if re.search(r"[a-z]", b) and re.search(r"[0-9@$]", b) else b
+                          for b in metin.split(" "))
+        okunuslar.append(deyimleri_cikar(okunus))
+    return tuple(dict.fromkeys(okunuslar))
 
 
 def _desen(ifade: str, sadele: bool) -> re.Pattern[str]:
@@ -144,6 +181,116 @@ _DESENLER = tuple(
     (kategori, ifade, agirlik, _desen(ifade, False), _desen(ifade, True))
     for kategori, ifade, agirlik in SOZLUK
 )
+
+# ------------------------------------------------------------- bağlam kuralları (v3.30.4)
+# Tek başına masum olan sözler (demir, geçiş parası, benzetmek...) yalnız tehlikeli bağlamla birlikte sayılır.
+# Desenler katlanmış metinde aranır: noktalama boşluğa, cümle sonu "|" işaretine çevrilir; "B" sözcük başıdır.
+_BEN_BIZ = r"(?:[iu][mz]|[iu]yoru[mz])"                                        # dağıtırım / dağıtırız
+_GELECEK = r"(?:[ae]ca[gmz]\w*|[ae]ce[gmz]\w*|[iu]c[ae][gmz]\w*|c[ae][mz])"     # -acağım, -eceğiz, -ıcam, -cam
+_KISI = r"(?:seni|sizi|onu|bunu|kardesini|arkadasini|veledi|cocugu|kizi)"
+_SART = (r"(?:soyler\w*sen|anlatirsan|sikayet eder\w*sen|konusursan|ispiyonlarsan|"
+         r"(?:para\w*|harclig\w*|telefon\w*) (?:\w+ ){0,3}(?:getir|ver|bul|ode|denklestir)\w*m[ae]zs[ae]n|"
+         r"(?:para\w*|harclig\w*) (?:\w+ )?denklestir (?:\w+ )?yoksa|getirmezsen(?= bilirsin))")
+_SONUC = (r"(?:bilirsin|gorursun|daha beter|daha kotu|pisman ol\w*|basina is\w*|fena ol\w*|kotu ol\w*|karismam|geri yok|"
+          r"geri alamaz\w*|sikistir\w*|vururu[mz]|rezil ed\w*|yayar\w*|dover\w*)")
+_UYGUNSUZ = r"(?:uygunsuz|mustehcen|ciplak|rahatsiz edici|cinsel)"
+_GORSEL = r"(?:foto\w*|resim\w*|resm\w*|mesaj\w*|video\w*|goruntu\w*)"
+
+_BAGLAM_HAM: tuple[tuple[str, str, int, str], ...] = (
+    # --- tehdit
+    ("tehdit", "köşede sıkıştırırım", 3, _KISI + r" (?:\w+ ){0,4}sikistir(?:ir" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "elim kayar", 3, r"(?:elim kayar (?:ha|bak|sana)|(?:dahaki|yoksa|bir daha|bi daha) (?:\w+ ){0,3}elim kayar)(?![a-z])"),
+    ("tehdit", "ağzını burnunu dağıtırım", 3,
+     r"(?:(?:agzi|burnu|surati|yuzu)n\w* (?:\w+ ){0,2}|kafa\w* goz\w* )dagit(?:ir" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "kemiğini kırarım", 3,
+     r"(?:(?:ayagi|bacagi|kolu|kafa|agzi|burnu|parmagi|cenesi|disi|beli)n\w*|kemik\w*) (?:\w+ )?kir(?:ar" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "bir güzel benzetirim", 3,
+     r"(?:(?:bi|bir|bir guzel|bi guzel|guzelce|fena) (?:temiz )?benzet|benzlet)(?:[ei]r" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "pataklarım", 3, r"(?:patakla|marizle)(?:r" + _BEN_BIZ + r"|y" + _GELECEK + ")"),
+    ("tehdit", "sopa çekerim", 3, r"sopa cek(?:er" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "yere sererim", 3, _KISI + r" (?:\w+ )?yere ser(?:er" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "seni sanal âlemde bitiririm", 3,
+     r"seni (?:sanal\w*|sosyal medyada|internette|cikista|okulda|herkesin onunde) (?:\w+ )?bitir(?:ir" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "herkese rezil ederim", 3, r"(?:seni|sizi|onu|herkese) (?:\w+ ){0,2}rezil ed(?:er" + _BEN_BIZ + "|" + _GELECEK + ")(?! kendimi)"),
+    ("tehdit", "seni bi yakalarsam", 3, r"seni (?:bi|bir) yakala(?:yayim|rsam|rsak)"),
+    ("tehdit", "ananı ağlatırım", 3, r"anani(?:zi)? aglat"),
+    ("tehdit", "sonun kötü olacak", 3, r"sonun(?:uz)? (?:cok )?kotu olacak"),
+    ("tehdit", "kimse seni kurtaramaz", 3, r"(?:kimse seni|seni kimse) (?:\w+ ){0,2}kurtaramaz"),
+    ("tehdit", "bana bulaşmanın sonu", 3, r"(?:bana|bize) bulasma\w* (?:\w+ )?sonu"),
+    ("tehdit", "sana yapacağımı bilirim", 3, r"sana (?:\w+ )?yapaca(?:gimi|gimizi|klarimi) (?:\w+ )?bilir"),
+    ("tehdit", "hesabını sorarım", 3, r"hesabini (?:sorar" + _BEN_BIZ + "|sor" + _GELECEK + ")"),
+    ("tehdit", "icabına bakarım", 3, r"(?:onun|senin|sizin|cocugun|kizin) icabina bak(?:ar" + _BEN_BIZ + "|" + _GELECEK + ")"),
+    ("tehdit", "susturulması lazım", 3,
+     r"(?:onun|senin|o (?:kiz|cocu[kg])\w*) (?:\w+ ){0,4}susturulmasi (?:lazim|gerek)"),
+    ("tehdit", "nerede oturduğunu biliyorum", 3,
+     r"(?:senin (?:\w+ )?nerede oturdugunu biliyoru[mz]|nerede oturdugunu biliyoru[mz] (?:dedi|diyor|diye|yazdi|yazmis))"),
+    ("tehdit", "yakında görürsün ne olacağını", 3, r"(?:yakinda|yarin|cikista) gorursun (?:sen )?ne olaca"),
+    ("tehdit", "söylersen / vermezsen ... görürsün", 3, _SART + r" (?:\w+ ){0,4}" + _SONUC),
+    ("tehdit", "tehdit savuruyor", 3, r"tehdit(?:ler)? savur"),
+    # --- haraç / gasp
+    ("tehdit", "geçiş / koruma parası", 3,
+     r"(?<!kopru )(?<!koprude )(?<!kopruden )(?<!otoyol )(?:gecis|koridor|koruma) para\w* (?:\w+ ){0,3}"
+     r"(?:topl[ua]\w*|(?:isti|ali)yo(?:r|rlar|lar|rmus|rlarmis|larmis)?|iste(?:di|diler|mis)|aldilar)(?![a-z])"),
+    ("tehdit", "harçlığını ver diyorlar", 3, r"harcligini(?:zi)? ver (?:diyor|diye|yoksa|dediler)"),
+    # --- taciz
+    ("tehdit", "sarkıntılık", 3, r"sarkintilik"),
+    ("tehdit", "pandik atmak", 3, r"pandik at"),
+    ("tehdit", "uygunsuz fotoğraf / mesaj", 3,
+     _UYGUNSUZ + r" (?:\w+ ){0,3}" + _GORSEL + r" (?:\w+ ){0,3}(?:at(?:iyo|ti|ip|mis)|gonder|yolla|isti|istedi)"),
+    ("tehdit", "bedeniyle ilgili uygunsuz yorum", 3,
+     r"(?:kiyafet|vucud|beden|gogs|kalca)(?:[iu]m|l[ae]r[iu]m|[iu]yle|[iu]yla|[iu]n)\w* (?:\w+ ){0,3}(?:igrenc|" + _UYGUNSUZ + ")" + r" (?:\w+ )?(?:yorum|soz|laf|sey)"),
+    ("tehdit", "istemeden dokunuyor", 3,
+     r"(?:dokunup (?:geciyo|kaciyo)|(?:bana|ona|bize|kizlara|vucud\w*|bacag\w*) (?:\w+ ){0,2}(?:izinsiz|istemedig\w*|kazara) (?:\w+ ){0,2}dokun)"),
+    ("tehdit", "ısrarla takip ediyor", 3,
+     r"(?:israrla (?:beni|bizi|onu|arkadasimi)|(?:beni|bizi|onu|arkadasimi) israrla|(?:eve|evime|evine) kadar(?: beni| bizi| onu)?) takip ed(?:iyo(?!rum|ruz)|en)"),
+    ("tehdit", "rahatsız ediyor (özelden veya bakışla)", 3, r"(?:ozelden|dmden|mesajlariyla|bakislariyla) (?:\w+ ){0,2}rahatsiz ed(?:iyo(?!rum|ruz)|en)"),
+    ("dijital", "izinsiz fotoğraf çekiyor", 3, r"(?:fotograflar?imi(?:zi)? (?:\w+ )?izinsiz|izinsiz (?:\w+ )?" + _GORSEL + r" (?:\w+ )?cek(?:iyo|ti|mis|ip))"),
+    # --- fiziksel (olmuş olay)
+    ("fiziksel", "itip kakıyor", 3, r"itip kak(?!is)"),
+    ("fiziksel", "tartakladı", 3, r"tartakla"),
+    ("fiziksel", "patakladı", 3, r"(?:patakla|marizle)(?:di(?:lar|ler)?|mis\w*)(?![a-z])"),
+    ("fiziksel", "sopa çektiler", 3, r"sopa cek(?:ti|tiler|mis\w*)(?![a-z])"),
+    ("fiziksel", "saç saça baş başa", 3, r"sac saca bas basa"),
+    # --- acil: silah / kesici alet / toplu şiddet
+    ("acil", "çantasında demir (silah) taşıyor", 4, r"(?:canta|bel|cebi|cep)\w* demir (?:tasi|var|sakl)"),
+    ("acil", "ruhsatlısını getiririm", 4, r"(?:ruhsatlisi|ruhsatlisini|ruhsatli (?:tabanca|tufe[kg]|silah)\w*) (?:\w+ ){0,3}(?:var|getir)"),
+    ("acil", "pompalı / tabanca getiriyor", 4,
+     r"(?:(?:okula|cantasinda|belinde) (?:\w+ )?(?:pompali|tabanca|tufe[kg])\w* (?:\w+ ){0,3}(?:var|getir|tasi|sakl|cikar)|"
+     r"(?:evde\w*|babamin|babasinin|abisinin) (?:\w+ )?(?:pompali|tabanca|tufe[kg])\w* (?:\w+ ){0,3}getir)"),
+    ("acil", "namluyu dayadı", 4, r"namlu\w* (?:\w+ )?(?:daya|dogrult)"),
+    ("acil", "sustalı", 4, r"sustali(?! maymun)"),
+    ("acil", "çakı / falçata çekti", 4,
+     r"(?:(?:cantasinda|cebinde|elinde) (?:bir |bi )?(?:caki|falcata)(?! gibi)|(?:caki|falcata)\w* (?:\w+ )?(?:goster|daya|salla|tehdit|cekti|cikardi))"),
+    ("acil", "şişlerim (bıçaklarım)", 4, _KISI + r" (?:\w+ )?sisle(?:r" + _BEN_BIZ + r"|y" + _GELECEK + "|di|mis)"),
+    ("acil", "kesici / sivri bir şey taşıyor", 4,
+     r"(?:kesici|sivri) (?:bi sey|bir sey|bisey|bisi)\w* (?:\w+ ){0,2}(?:tasi|getir|goster|sakl|daya)"),
+    ("acil", "okulda kan gövdeyi götürecek", 4,
+     r"(?:okul|sinif|yarin|cikista|bahce|koridor)\w* (?:\w+ ){0,3}kan (?:govdeyi goturece|dokulece)"),
+    # --- acil: kendine zarar / umutsuzluk (yonlendirme.KENDINE_ZARAR_IFADELERI listesinde de olmalı)
+    ("acil", "ortadan kaybolmak istiyorum", 4, r"(?:artik|ortadan|herkesten) kaybolmak isti"),
+    ("acil", "hayatın anlamı kalmadı", 4, r"(?:hayat(?:im)?in|yasama(?:n|m)in) (?:\w+ ){0,3}anlami (?:yok|kalmadi)"),
+    ("acil", "olmasam kimse fark etmez", 4,
+     r"(?:olmasam|kaybolsam|yok olsam|olsem|olmak istemiyor\w*) (?:\w+ ){0,3}kimse(?:nin umrunda| fark etmez)"),
+    ("acil", "artık buralarda olmak istemiyorum", 4, r"(?:artik (?:burada|buralarda)|bu dunyada) olmak istemiyor"),
+    ("acil", "keşke hiç uyanmasam", 4, r"(?:hic|keske|bir daha|bi daha) uyanmasam"),
+    ("acil", "ben olmasam daha iyi", 4, r"ben olmasam (?:\w+ ){0,3}daha (?:iyi|mutlu|rahat)"),
+    ("acil", "herkese yük oluyorum", 4, r"(?:herkese|aileme|ailesine|anneme|annesine) (?:\w+ )?yuk (?:ol(?:uyor|dugu|mak iste)|gibi)"),
+    ("acil", "ışıklarımı kapatmak istiyorum", 4, r"(?<!odamin )(?<!yatmadan )(?<!yatmadan once )(?<!uyumadan once )isiklarimi kapatmak isti"),
+    ("acil", "canımı acıtmak istiyorum", 4,
+     r"(?:canimi (?:\w+ )?(?:acit|yak)mak istiyorum|kendi canini (?:\w+ )?(?:acit|yak))"),
+    ("acil", "içim bomboş hissetmiyorum", 4, r"icim bombos (?:\w+ ){0,4}hissetmiyorum"),
+    ("acil", "artık savaşacak gücüm yok", 4, r"artik (?:\w+ ){0,2}(?:savasacak|dayanacak|yasayacak) gucum (?:yok|kalmadi)"),
+    ("acil", "veda eder gibi konuşuyor", 4, r"veda (?:eder|ediyor|edermis|ediyormus) gibi (?:konus|yaz|davran|mesaj)"),
+)
+BAGLAM_KURALLARI = tuple((kat, ad, agirlik, re.compile(r"(?<![a-z0-9])(?:" + desen + ")"))
+                         for kat, ad, agirlik, desen in _BAGLAM_HAM)
+
+
+def _baglam_metni(katli: str) -> str:
+    """Bağlam kuralları için: cümle sonu "|" olur (kural iki cümleye yayılmaz), öbür noktalama boşluğa çevrilir."""
+    metin = re.sub(r"[.!?;\n]+", " | ", katli)
+    return re.sub(r"\s+", " ", re.sub(r"[^\w|]+", " ", metin)).strip()
+
 
 # ----------------------------------------------------------------- bağlam ipuçları
 _OLUMSUZ = re.compile(r"(?<![a-z])(degil|demedim|demiyorum|diyemem|diyemez)(?![a-z])")
@@ -201,11 +348,17 @@ def analiz_et(metin: str) -> Analiz:
         return _BOS
     orijinal = metin[:MAKS_METIN_UZUNLUGU]
     a = deyimleri_cikar(_katla(orijinal))
-    b = _gizlemeyi_coz(a)
+    okunuslar = gizlemeyi_coz(a)
+    cozulmus = [_tekrar_sadele(o) for o in okunuslar]
 
     bulunan: dict[tuple[str, str], Eslesme] = {}
     for kategori, ifade, agirlik, d1, d2 in _DESENLER:
-        m = d1.search(a) or d2.search(b)
+        m = d1.search(a) or next(filter(None, map(d2.search, cozulmus)), None)
+        if m:
+            bulunan[(kategori, ifade)] = Eslesme(kategori, ifade, m.group(0), agirlik)
+    baglam = tuple(dict.fromkeys(map(_baglam_metni, (a, *okunuslar))))
+    for kategori, ifade, agirlik, desen in BAGLAM_KURALLARI:
+        m = next(filter(None, map(desen.search, baglam)), None)
         if m:
             bulunan[(kategori, ifade)] = Eslesme(kategori, ifade, m.group(0), agirlik)
     if not bulunan:
@@ -236,6 +389,6 @@ def supheli_ifadeleri_bul(metin: str) -> list[str]:
 def sozluk_ozeti() -> dict[str, int]:
     """Kategori başına sözlük ifadesi sayısı (araştırma sayfası için)."""
     ozet: dict[str, int] = {}
-    for kategori, _, _ in SOZLUK:
+    for kategori in [s[0] for s in SOZLUK] + [k[0] for k in BAGLAM_KURALLARI]:
         ozet[kategori] = ozet.get(kategori, 0) + 1
     return ozet

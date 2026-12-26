@@ -179,7 +179,7 @@ def test_kendine_zarar_ve_siddet_polis_kalir():
 
 def test_kendine_zarar_ifadeleri_sozlukte_var():
     import hakaret_tespiti as ht
-    acil = {i for kat, i, _ in ht.SOZLUK if kat == "acil"}
+    acil = {i for kat, i, _ in ht.SOZLUK if kat == "acil"} | {i for kat, i, *_ in ht.BAGLAM_KURALLARI if kat == "acil"}
     assert yb.KENDINE_ZARAR_IFADELERI <= acil
     assert acil - yb.KENDINE_ZARAR_IFADELERI                       # silah/bıçak ifadeleri ayrı kalır
 

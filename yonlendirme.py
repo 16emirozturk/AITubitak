@@ -49,6 +49,12 @@ T_G_KENDINE_ZARAR = ("Metinde kendine zarar sinyali var; şiddet veya silah siny
 KENDINE_ZARAR_IFADELERI = frozenset({
     "intihar", "kendimi öldür", "kendime zarar", "ölmek istiyorum", "yaşamak istemiyorum",
     "kendini öldür", "kendine zarar", "bileğini kes", "kendimi kes", "canıma kıy", "bileğimi kes",
+    "yok olmak istiyor", "ölmek istiyor", "yaşamak istemiyor", "hayatıma son ver", "hayatına son ver", "canına kıy", "yaşamanın anlamı yok",
+    "kendini kesiyor", "want to die", "wants to die", "kill myself", "kill herself", "kill himself", "hurt myself",
+    # v3.30.4: hakaret_tespiti.BAGLAM_KURALLARI içindeki kendine zarar kuralları
+    "ortadan kaybolmak istiyorum", "hayatın anlamı kalmadı", "olmasam kimse fark etmez", "artık buralarda olmak istemiyorum",
+    "keşke hiç uyanmasam", "ben olmasam daha iyi", "herkese yük oluyorum", "ışıklarımı kapatmak istiyorum", "canımı acıtmak istiyorum",
+    "içim bomboş hissetmiyorum", "artık savaşacak gücüm yok", "veda eder gibi konuşuyor",
 })
 
 

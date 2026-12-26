@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 import hakaret_tespiti as ht
 
-KURAL_SURUMU = "risk-1.1"
+KURAL_SURUMU = "risk-1.2"
 
 SPAM_NEDENI_YETKILI = "Yetkili tarafından karantinaya alındı."
 
@@ -75,9 +75,10 @@ def yabanci_metin_mi(metin: str) -> bool:
     return yabanci >= 2 and yabanci * 5 >= len(sozcuk)
 
 
-def _say(katli: str, ifadeler) -> list[str]:
-    """İfade kelime başında geçiyorsa eşleşir (ek alabilir): 'alay' ≠ 'kalay'."""
-    return [i for i in ifadeler if re.search(r"(?<![a-z0-9])" + re.escape(i), katli)]
+def _say(okunuslar, ifadeler) -> list[str]:
+    """İfade kelime başında geçiyorsa eşleşir (ek alabilir): 'alay' ≠ 'kalay'.
+    okunuslar: metnin kendisi ve gizleme çözülmüş hâlleri (b.ı.ç.a.k → bicak)."""
+    return [i for i in ifadeler if any(re.search(r"(?<![a-z0-9])" + re.escape(i), o) for o in okunuslar)]
 
 
 def ilk_cumleler(metin: str, maks_karakter: int = 180) -> str:
@@ -143,7 +144,8 @@ def analiz_et(metin: str, *, olay_turu: str = "", tekrar_durumu: str = "", devam
     r = RiskAnalizi()
     puan = 1.0
 
-    kritik, yuksek, orta = _say(katli, _KRITIK), _say(katli, _YUKSEK), _say(katli, _ORTA)
+    okunuslar = (katli, *ht.gizlemeyi_coz(katli))
+    kritik, yuksek, orta = _say(okunuslar, _KRITIK), _say(okunuslar, _YUKSEK), _say(okunuslar, _ORTA)
     if kritik:
         puan = max(puan, 9)
         r.nedenler.append("Kritik anahtar kelime: " + ", ".join(kritik[:3]))
@@ -179,8 +181,8 @@ def analiz_et(metin: str, *, olay_turu: str = "", tekrar_durumu: str = "", devam
         puan = 4   # belirsizlik düşük risk sayılmaz
         r.nedenler.append("Belirsiz bilgi; düşük risk varsayılmadı")
 
-    if puan < 4 and yabanci_metin_mi(metin or ""):
-        puan = 4   # sözlük yalnız Türkçedir: okunamayan metin düşük risk sayılmaz
+    if yabanci_metin_mi(metin or ""):
+        puan = max(puan, 4)   # sözlük neredeyse yalnız Türkçedir: okunamayan metin düşük risk sayılmaz
         r.nedenler.append(NEDEN_YABANCI)
 
     r.puan = int(max(1, min(10, round(puan + 1e-9))))

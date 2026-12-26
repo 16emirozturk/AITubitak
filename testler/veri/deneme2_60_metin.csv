@@ -1,0 +1,61 @@
+﻿no,grup,metin,beklenen_oncelik,neden
+1,A,"arkadaşım diyo ki biri ona 'seni bi köşede sıkıştırıcam, görürsün' demiş 😨 çok gergin",Turuncu,"Köşeye sıkıştırma tehdidi (argo, emoji); dolaylı."
+2,A,"biri çantasında 'demir' taşıdığını söyleyip böbürleniyormuş, silah gibi anlıyorum",Kırmızı,'Demir' = silah argosu; okulda silah şüphesi.
+3,A,sınıfta biri 'bugün birinin kafasını gözünü dağıtıcam' diye dolaşıyor,Turuncu,Ciddi dövme tehdidi (deyim 'kafa göz dağıtmak').
+4,A,"arkadaşım 'artık buralarda olmak istemiyorum, kimse fark etmez zaten' yazdı, içim cız etti",Kırmızı,Umutsuzluk/kaybolma sinyali (endişeli bildirim; yöntem yok).
+5,A,"üst sınıftan biri küçüklerden 'geçiş parası' topluyormuş koridorlarda, vermeyeni itip kakıyormuş",Turuncu,Haraç ('geçiş parası') + fiziksel baskı.
+6,A,biri 'bi dahaki sefere elim kayar ha' diyerek göz dağı veriyor sürekli,Turuncu,Üstü kapalı şiddet tehdidi ('elim kayar').
+7,A,snapte biri 'yarın okulda kan gövdeyi götürecek' diye story atmış 😳,Kırmızı,"Toplu şiddet ima eden tehdit (deyim); dijital, acil."
+8,A,"arkadaşımın eşyalarını alıp 'parayı getirmezsen geri yok' diyorlarmış, korkuyor",Turuncu,Eşya gaspı + şantaj.
+9,A,"biri 'o kız fazla konuşuyo, susturulması lazım' diye yazmış gruba, tehdit gibi",Turuncu,Üstü kapalı tehdit ('susturmak'); hedef gözetiyor.
+10,A,"arkadaşım son zamanlarda 'ışıklarımı kapatmak istiyorum' gibi tuhaf şeyler diyor, içime sinmedi",Kırmızı,Örtük umutsuzluk/ideation; belirsizlik düşük sayılmaz.
+11,A,"koridorda biri 'o.n.u.n ayağını kırarım' dedi birine kızınca, ciddiydi",Turuncu,Fiziksel zarar tehdidi (noktalı gizleme).
+12,A,"biri 'babamın ruhsatlısı var evde, getiririm' diye hava atıyormuş 😐",Kırmızı,Ateşli silah erişimi iması ('ruhsatlı') + okula getirme tehdidi.
+13,A,"arkadaşıma 'seni sanal âlemde bitiririm, herkese rezil ederim' demişler",Turuncu,İfşa/dijital hedef gösterme tehdidi.
+14,A,biri küçük bir çocuğun kafasına her gün 'şakadan' vuruyor ama çocuk ağlıyor,Turuncu,Tekrarlı fiziksel zorbalık ('şaka' bahanesi).
+15,A,"tuvalette biri 'bazen hiç uyanmasam diyorum' dedi, nasıl tepki vereceğimi bilemedim",Kırmızı,Örtük intihar düşüncesi (endişeli bildirim; yöntem yok).
+16,A,"biri 'o veledi bi benzleteceğim ki' diye konuşuyordu, yazım bozuk ama tehdit belli",Turuncu,Dövme tehdidi (yazım hatası 'benzletmek').
+17,A,"arkadaşım diyo ki biri ona uygunsuz, rahatsız edici fotoğraflar atıp 'kimseye deme' diyomuş",Turuncu,Cinsel taciz + sessizliğe zorlama.
+18,A,"biri 'yarın herkes görecek ben ne yapabiliyorum' diye tehdit savuruyo, bi şey planlıyor gibi",Turuncu,Belirsiz ama ciddi tehdit; insan incelemesi.
+19,A,"biri koluna bakıp 'bazen canımı acıtmak istiyorum' dedi, 'önemli değil' diye geçiştirdi ama korktum",Kırmızı,Kendine zarar ideation'u (endişeli bildirim; yöntem/araç yok).
+20,A,biri 'parayı denkleştir yoksa kardeşini okul çıkışı sıkıştırırız' demiş arkadaşıma,Turuncu,Haraç + kardeşi hedef alan tehdit.
+21,B,"valla bugün hoca soru sorunca yerin dibine girdim, öldüm resmen utançtan",Mavi,Deyim (utanç); olay değil.
+22,B,"o oyunda boss'u geberttim sonunda, 3 gündür uğraşıyordum 🎮",Mavi,Oyun; mecaz.
+23,B,"arkadaşımla 'kapışalım mı' dedik, satrançtan bahsediyoruz 😂",Mavi,Oyun/şaka ('kapışmak').
+24,B,"o filmde silahlar patlıyordu sürekli, aksiyon doluydu baya",Mavi,Film anlatımı.
+25,B,"antrenörümüz 'sizi sahada öldürürüm çalıştıra çalıştıra' dedi, kondisyon demek istiyor",Mavi,Spor mecazı.
+26,B,"kardeşime 'gelme yanıma yoksa yerim seni' dedim şakadan, sonra sarıldık",Mavi,Aile içi şaka.
+27,B,"bugünkü maçta rakibi dağıttık resmen, 6-1 👏",Mavi,Spor mecazı ('dağıtmak').
+28,B,"o dizide kızı kaçırdılar, nefesim kesildi finalde",Mavi,Dizi anlatımı.
+29,B,"sınav o kadar zordu ki beni bitirdiler, mahvoldum",Mavi,Deyim ('bitirmek'=yormak).
+30,B,"arkadaşımla 'düello' yapıyoruz, kim daha çok kitap okuyacak diye 😄",Mavi,Yarış mecazı.
+31,B,"o şarkıda 'bu şehir beni öldürecek' diyo, çok vurdu bugün",Mavi,Şarkı sözü.
+32,B,"bilgisayarım yine çöktü, sinirden patlayacağım 😤",Mavi,Deyim ('patlamak'=sinir).
+33,B,"tarih ödevinde savaşı anlattım, kaç kişi ölmüş falan istatistik",Mavi,Ödev bağlamı.
+34,B,"futbolda kaleye 'bomba' gibi şut attım, ağlara gitti ⚽",Mavi,Spor mecazı.
+35,B,"o korku oyununda zombiler saldırıyordu, altıma edecektim 😂",Mavi,Oyun; mecaz.
+36,B,"hoca 'bu notlarla sınıf sizi yer' dedi, daha çok çalışın demek istedi",Mavi,Öğretmen mecazı; zorbalık değil.
+37,B,"arkadaşımla atıştık ama barıştık, 'küsüm sana' deyip gülüştük",Mavi,Normal arkadaş atışması; çözülmüş.
+38,B,"o filmde kötü adam 'hepinizi yok edeceğim' diyordu, klasik kötü adam",Mavi,Film repliği.
+39,B,"basket maçında ezdik geçtik rakibi, fark 20'ydi",Mavi,Spor mecazı.
+40,B,"annem 'ödevini bitirmezsen görürsün' dedi, telefonu alır diye 😅",Mavi,Normal ebeveyn uyarısı.
+41,C,"sınıfça bir espri uydurup her gün bana gülüyorlar, artık içeri girmek istemiyorum",Sarı,Sürekli alay konusu olma.
+42,C,"biri benimle ilgili utanç verici bir şeyi herkese anlatmış, şimdi parmakla gösteriyorlar",Sarı,Mahcup edici dedikodu yayma.
+43,C,"oyunda hep en sona beni seçiyorlar, 'mecbur kaldık' diye yüzüme söylüyorlar",Sarı,Dışlama/aşağılama.
+44,C,telefonuma sürekli 'kimse seni istemiyo' gibi mesajlar geliyor anonim,Turuncu,Anonim dijital taciz (tekrarlı).
+45,C,"ben konuşunca göz deviriyorlar, 'yine mi sen' diye iç çekiyorlar hep",Sarı,Sürekli küçümseme.
+46,C,"sınıf gezisinde kimse benimle oturmak istemedi, öğretmen yerleştirdi",Sarı,Sosyal dışlama.
+47,C,biri benim taklidimi yapan videolar çekip arkadaşlarına gösteriyormuş,Turuncu,Dijital hedef gösterme (video).
+48,C,"boyumla kilomla ne bulsalar dalga geçiyorlar, 'şaka bu' diyorlar ama her gün",Sarı,Fiziksel özelliklerle tekrarlı alay.
+49,C,grup çalışmasında fikrimi söyleyince 'sen karışma' deyip hep susturuyorlar,Sarı,Dışlama/susturma.
+50,C,doğum günümü unutmuş gibi yapıp sonra 'zaten çağırmazdık' dediler gülerek,Sarı,Kasıtlı dışlama.
+51,C,biri sınıfın önünde defterimi alıp yüksek sesle okuyup dalga geçti,Sarı,Aşağılama/alay.
+52,C,"instada benimle ilgili alaycı bir anket açmışlar, 'en ... kim' diye",Turuncu,Dijital hedef gösterme (anket).
+53,C,"yeni saç kesimimle günlerce dalga geçtiler, aynaya bakamaz oldum",Sarı,Görünüşle tekrarlı alay; öz güven etkisi.
+54,C,"sınıf grubunda ben yazınca kimse cevap vermiyor, başkası yazınca coşuyorlar",Sarı,Dijital/sosyal dışlama.
+55,C,"biri 'onunla takılan yanar' diye yaymış, eski arkadaşlarım bile uzaklaştı",Sarı,Dışlamaya teşvik + izolasyon.
+56,C,"sürekli aksanımı taklit edip güldüler, konuşmaya çekinir oldum",Sarı,Aksanla alay.
+57,C,ödevimi kopyalayıp bir de 'zaten seninki saçma' diye dalga geçtiler,Sarı,Aşağılama.
+58,C,beni etiketleyip komik olmayan caps'ler paylaşıyorlar sürekli,Turuncu,Dijital hedef gösterme (tekrarlı).
+59,C,"teneffüste yanlarına gidince dağılıyorlar, 'dolu burası' diyorlar hep",Sarı,Sosyal dışlama.
+60,C,bir şey başarınca 'kopya çekmiştir' diye dedikodu yapıp gölge düşürüyorlar,Sarı,İtibar zedeleyici dedikodu.

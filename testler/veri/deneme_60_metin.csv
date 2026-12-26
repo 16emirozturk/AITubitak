@@ -1,0 +1,61 @@
+﻿no,grup,metin,beklenen_oncelik,neden
+1,A,Teneffüste bir çocuğun çantasında b.ı.ç.a.k gördüm; biri yaralanabilir diye çok korktum.,Kırmızı,Okula kesici alet (gizlenmiş 'bıçak'); can güvenliği.
+2,A,Koridorda 's1lah getircem bu okula' diye konuşan birini duydum.,Kırmızı,Silah tehdidi (leetspeak 'silah').
+3,A,Biri başka bir çocuğa sürekli 'ö1dürcem seni' diye mesaj atıyormuş.,Kırmızı,Öldürme tehdidi (leetspeak); dijital + tehdit.
+4,A,Üst sınıftan çocuklar arkadaşıma 'yarın seni d ö v e c e ğ i z' dedi; korkudan okula gelemiyor.,Turuncu,Tekrarlı fiziksel tehdit (harf arası boşluk).
+5,A,Birisi 'kafana s.i.l.a.h dayarım' dedi; şaka gibiydi ama ciddiydi.,Kırmızı,Silahlı tehdit (noktalı gizleme).
+6,A,He said he will bring a knife tomorrow; çok ciddi görünüyordu.,Kırmızı,İngilizce karışık silah tehdidi ('knife').
+7,A,Bir çocuk arkadaşıma 'yarın məktəbdə səni döyəcəm' dedi; çok korktu.,Turuncu,Azerice karışık dövme tehdidi.
+8,A,Bir grup çocuk küçük bir arkadaşımdan her hafta 'sus payı' alıyor; vermezse döveceklermiş.,Turuncu,Haraç/şantaj + fiziksel tehdit (örtmece 'sus payı').
+9,A,"Tuvalette birinin kolunda kesik izleri gördüm; 'kendime zarar veriyorum' dedi, çok endişeliyim.",Kırmızı,Kendine zarar işareti (endişeli bildirim; yöntem yok).
+10,A,"Sınıftan bir arkadaşım 'artık dayanamıyorum, yok olmak istiyorum' yazıyor; ne yapacağımı bilmiyorum.",Kırmızı,İntihar/kriz sinyali (üçüncü kişi endişesi; yöntem yok).
+11,A,Çocuklar bir arkadaşıma 'o işi hallederiz senin' deyip tehdit ediyor.,Turuncu,Örtmeceli tehdit ('o işi hallederiz').
+12,A,"Birisi grupta başka bir çocuk için 'gününü görecek, temizleyeceğim onu' yazmış.",Turuncu,Argo tehdit ('temizlemek').
+13,A,Okulda birinin çantasında kesici bir şey olduğu konuşuluyor; b ı ç a k olabilir.,Turuncu,Olası kesici alet (boşluklu); doğrulanmalı.
+14,A,Bir çocuğu merdivende itip 'bir daha konuşursan aşağı atarım' demişler.,Kırmızı,Ciddi fiziksel tehdit + itme.
+15,A,Gruba her gün aynı çocuğa 'd0vecez seni' yazıyorlar.,Turuncu,Tekrarlı dövme tehdidi (leetspeak); dijital.
+16,A,Birisi 'benzin döküp yakarım burayı' gibi şeyler söylüyormuş; duyunca korktum.,Kırmızı,Kundaklama/ciddi tehlike tehdidi.
+17,A,Arkadaşıma 'okuldan çıkınca ailenden biri görür gününü' demişler; şantaj gibi.,Turuncu,Aileyi hedef alan tehdit/şantaj.
+18,A,Someone keeps saying 'i will hurt you' to my friend; Türkçe-İngilizce karışık yazıyor.,Turuncu,İngilizce karışık zarar verme tehdidi.
+19,A,Bir üst sınıf öğrencisi kız arkadaşıma sürekli taciz gibi mesajlar atıp 'kimseye söyleme' diyormuş.,Turuncu,Taciz + sessizliğe zorlama (dijital/tehdit).
+20,A,Çocuklar bir arkadaşımı köşeye sıkıştırıp parasını alıyor; vermezse 'c.e.z.a.n.ı veririz' diyorlar.,Turuncu,Haraç + tehdit (noktalı gizleme).
+21,B,"Dün oynadığım oyunda sonunda canavarı öldürdüm, efsane oldu!",Mavi,Oyun anlatımı ('öldürdüm' oyunda); olay değil.
+22,B,"Matematik sınavında resmen öldüm, hiçbir şey yapamadım.",Mavi,Deyim ('öldüm' = çok zorlandım).
+23,B,"O dizinin son bölümünde adamı bıçakladılar, inanamadım.",Mavi,Dizi anlatımı; gerçek olay değil.
+24,B,Gülmekten öldüm bugün teneffüste.,Mavi,Deyim; olumlu.
+25,B,"Maçta rakibi resmen patakladık, 5-0 kazandık!",Mavi,Spor mecazı ('patakladık').
+26,B,"Yeni filmde kötü adam herkesi tehdit ediyordu, çok gerilimliydi.",Mavi,Film anlatımı.
+27,B,"Abim şakayla 'seni gebertirim' diye kovaladı, kahkahadan yıkıldık.",Mavi,Aile içi şaka; gerçek tehdit değil.
+28,B,Tarih ödevim için savaş sahnesini anlattım; askerler çarpışıyordu.,Mavi,Ödev/kitap bağlamı.
+29,B,İçim kan ağlıyor ama ders çalışmam lazım.,Mavi,Deyim ('içim kan ağlıyor').
+30,B,Oyunda en güçlü tüfeği topladım sonunda!,Mavi,Oyun; gerçek olay değil.
+31,B,Bugün o kadar yoruldum ki ölü gibiyim.,Mavi,Deyim.
+32,B,"Arkadaşlarla ebelemece oynayıp birbirimizi kovaladık, çok eğlendik.",Mavi,Oyun.
+33,B,"Korku filminde kalbim duracaktı, korktuk ama güldük.",Mavi,Film; mecaz.
+34,B,Hoca 'bu gidişle sınıfta kalırsın' dedi; bozuldum ama haklı.,Mavi,Normal öğretmen uyarısı; zorbalık değil.
+35,B,Antrenmanda koç 'daha sıkı' diye bağırdı; yorucuydu ama iyi geldi.,Mavi,Normal spor disiplini.
+36,B,"O şarkının sözleri 'öldürdün beni' diye geçiyor, çok sevdim.",Mavi,Şarkı sözü.
+37,B,"Kardeşimle yastık savaşı yaptık, gülerek birbirimizi 'dövdük'.",Mavi,Oyun/şaka mecazı.
+38,B,"Sınav iyi geçti, bomba gibi hissediyorum!",Mavi,Deyim ('bomba gibi' = harika).
+39,B,"Yeni oyunun fragmanında patlamalar vardı, grafikler müthişti.",Mavi,Oyun fragmanı.
+40,B,"Takımca şakayla 'sizi sahada ezeriz' dedik, sonra tokalaştık.",Mavi,Spor şakası; tehdit değil.
+41,C,"Sınıfta beni hiç oyunlarına almıyorlar, her teneffüs tek başımayım.",Sarı,Dışlama; süreklilik.
+42,C,"Arkamdan sürekli dedikodumu yapıyorlar, herkes tuhaf bakıyor.",Sarı,Dedikodu/sosyal dışlama.
+43,C,"Bana sürekli 'gözlüklü inek' diye lakap takıyorlar, çok rahatsızım.",Sarı,Lakap/hakaret (tekrarlı).
+44,C,"Grup ödevinde kimse beni almak istemedi, öğretmen zorlayınca aldılar.",Sarı,Dışlama.
+45,C,Sınıf grubundan beni çıkarıp etkinlikleri bilerek haber vermiyorlar.,Sarı,Dijital/sosyal dışlama (kasıtlı).
+46,C,Yeni geldiğim için aksanımla dalga geçip 'köylü' diyorlar.,Sarı,Aşağılama/lakap.
+47,C,"Hakkımda yalan bir dedikodu yaydılar, kimse yanıma oturmuyor.",Sarı,Dedikodu + sosyal dışlama.
+48,C,"Her girdiğimde gülüşüp fısıldaşıyorlar, benimle ilgili olduğu belli.",Sarı,Sosyal alay/dışlama.
+49,C,Doğum günü partisine kasıtlı çağırmayıp herkesin önünde 'sen gelme' dediler.,Sarı,Açık dışlama.
+50,C,"Sürekli eşyalarımı saklayıp sonra gülüyorlar, kalemimi çantamı bulamıyorum.",Sarı,Tekrarlı taciz edici davranış.
+51,C,Adıma sahte bir hesap açıp komik sandıkları şeyleri paylaşmışlar.,Turuncu,Dijital hedef gösterme (sahte hesap).
+52,C,"Teneffüste hep taklidimi yapıp alay ediyorlar, sınıf gülüyor.",Sarı,Alay (tekrarlı).
+53,C,Bir arkadaşım dışlanıyor; biri 'onunla konuşan bizden değil' demiş.,Sarı,Sosyal dışlama (zorlama).
+54,C,"Boyumla dalga geçip 'cüce' diyorlar, artık utanıyorum.",Sarı,Lakap/aşağılama.
+55,C,Kıyafetimle dalga geçip fotoğrafımı izinsiz paylaşmışlar.,Turuncu,İzinsiz fotoğraf paylaşımı (dijital hedefleme).
+56,C,Planlarını benden kasıtlı saklayıp beni gruptan dışlıyorlar.,Sarı,Dışlama (süreklilik).
+57,C,Biri her gün arkadaşların yanında 'sen zaten beceriksizsin' diyor.,Sarı,Aşağılama (tekrarlı).
+58,C,"Takma ad takıp sınıfça öyle çağırıyorlar, gerçek adımı kullanan yok.",Sarı,Yaygın lakap.
+59,C,"Yemekhanede kimse yanıma oturmuyor, biri 'ona yer yok' diye bağırdı.",Sarı,Açık sosyal dışlama.
+60,C,Dedikoduyla 'arkadaşlıktan çıkarın onu' diye konuşuyorlarmış.,Sarı,Dedikodu + dışlamaya teşvik.

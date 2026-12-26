@@ -259,3 +259,20 @@ Dış denetim listesindeki 26 madde koda karşı doğrulandı; düşük riskli o
 - Veritabanı şema numarası değişmedi (6): v3.28.0'a geri dönülürse aynı yedekler açılır.
 - Gerçek Groq servisiyle denenmedi (testlerde ağ sahtedir). Yükledikten sonra "Yapay zekâ bağlantısını test et" düğmesiyle bakılmalı.
 - Test: testler/test_v329_dis_denetim.py.
+
+## v3.30.3
+60 uydurma metinle yapılan denemede kaçırılan ciddi metinler için düzeltme (yalnız yerel kurallar; veritabanı ve ekranlar değişmedi).
+- **Gizlenmiş yazım:** `b.ı.ç.a.k`, `b ı ç a k`, `s1lah`, `ö1dürcem` gibi yazımlar çözülüp aranır. Eskiden sözlük bunu kısmen yapıyordu, risk puanı hiç yapmıyordu.
+- **Sözlük (2.2):** konuşma dilindeki tehditler (öldürcem, dövecez, gebertirim, gününü görürsün), silah/bıçak görme ve taşıma, yakma tehdidi, haraç, taciz, "yok olmak istiyorum" gibi kendine zarar sözleri, az sayıda İngilizce ve Azerbaycanca söz.
+- **Ölçüm** (öncelik yalnız metinden; yapay zekâ servisi kapalı): gizlenmiş 20 ciddi metinde Turuncu/Kırmızı çıkan 6'dan 20'ye çıktı. Sözlük bu metinlere bakılarak genişletildiği için bu sayı başarı oranı değildir. Geliştiricinin ayrıca yazdığı 24 ciddi cümlede öne çıkan 7'den 19'a çıktı; kaçan 5 cümleden 2'sinin sözü sonradan eklendi.
+- **Bilinen yanlış alarmlar:** zararsız 20 metinden 3'ü Turuncu/Kırmızı çıkar (dizi, film, "gebertirim" şakası); önceki sürümde 2'ydi. Bilerek bırakıldı: "filmde", "şakayla" gibi sözlerle alarmı susturmak gerçek bir olayı gizleyebilir.
+- Test: testler/test_v3303_gizlenmis_yazim.py, testler/veri/deneme_60_metin.csv.
+
+## v3.30.4
+Başka bir yapay zekâdan alınan ikinci 60 metin ve argo sözlüğü (yalnız yerel kurallar; veritabanı ve ekranlar değişmedi).
+- **İlk ölçüm (kod değiştirilmeden, rapora yazılacak oran):** 20 gizli ciddi metnin 1'i öne çıktı; 20 zararsız metnin 4'ü yanlış alarm verdi. v3.30.2 ve v3.30.3 aynı sonucu verdi. Yapay zekâ servisi (Groq) kapalıydı. Aşağıdaki kurallar bu oranı değiştirmez.
+- **Bağlam kuralları (algılayıcı 2.3):** "demir", "geçiş parası", "benzetmek" gibi sözler tek başına sayılmaz; yanında taşıma, tehdit veya zorla para isteme anlatan söz varsa sayılır. Tehdit, dövme, haraç, taciz, silah ve kendine zarar için.
+- **Kendine zarar kuralları** 5. basamağa (psikiyatri desteği) yönlendirir.
+- **Yanlış alarm:** tırnaklı 'bomba' gibi artık alarm vermez.
+- **Kurallardan sonra aynı metinler:** 19/20 öne çıkar, 3/20 yanlış alarm. Kurallar bu metinlere bakılarak yazıldığı için başarı oranı değildir.
+- Test: testler/test_v3304_baglam_kurallari.py.
