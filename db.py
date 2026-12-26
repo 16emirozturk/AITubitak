@@ -153,6 +153,13 @@ _EK_SUTUNLAR = {
         ("spam_durumu", "TEXT NOT NULL DEFAULT ''"),     # '' | 'karantina' | 'serbest'
         ("spam_nedeni", "TEXT NOT NULL DEFAULT ''"),
         ("ai_kaynagi", "TEXT NOT NULL DEFAULT ''"),   # v5: '' = eski/yerel, '<saglayici>:<model>' = LLM
+        # v3.31: yönlendirme basamağında yetkilinin son kararı (0 = henüz karar yok). Öneri ayrı hesaplanır.
+        # Yalnız sütun eklenir, şema numarası 6 kalır: v3.30'a geri dönülürse aynı veritabanı ve yedekler açılır.
+        ("yonlendirme_karari", "INTEGER NOT NULL DEFAULT 0"),
+        ("yonlendirme_onerisi", "INTEGER NOT NULL DEFAULT 0"),      # karar verildiği andaki öneri
+        ("yonlendirme_karar_veren", "TEXT NOT NULL DEFAULT ''"),
+        ("yonlendirme_gerekcesi", "TEXT NOT NULL DEFAULT ''"),
+        ("yonlendirme_karar_zamani", "TEXT NOT NULL DEFAULT ''"),
     ),
     "inceleme_notlari": (("yazar", "TEXT NOT NULL DEFAULT ''"),),
     "islem_gecmisi": (("aktor", "TEXT NOT NULL DEFAULT ''"),),
@@ -479,13 +486,63 @@ def ai_guncelle(takip_no: str, cfg: dict, maskeli: str, olay_turu: str, tekrar: 
             pass
 
 
+class KararEksik(ValueError):
+    """Yönlendirme kararı eksik girildi; ileti ekranda (çevrilerek) gösterilir. Hiçbir şey kaydedilmez."""
+
+
+KARAR_GEREKCE_GEREK = "Kararınız öneriden farklı. Lütfen karar gerekçesini yazın."
+KARAR_BASAMAK_GEREK = "Karar veren kişi veya gerekçe yazdınız ama yönlendirme basamağı seçmediniz."
+KARAR_YOK = "Henüz karar verilmedi"
+MAKS_KARAR_GEREKCESI = 300
+
+
+def _karar_isle(conn, takip_no: str, eski, karar: int, oneri: int, veren: str, gerekce: str, aktor: str) -> bool:
+    """Yetkilinin yönlendirme kararını yazar; değişiklik yoksa False. Hiçbir işlem veya bildirim başlatmaz."""
+    from yonlendirme import BASAMAKLAR
+    etiket = {0: KARAR_YOK} | {no: ad for no, ad, _ in BASAMAKLAR}
+    if karar not in etiket or oneri not in etiket or (karar and not oneri):
+        raise ValueError("Geçersiz yönlendirme basamağı.")
+    veren = " ".join(str(veren or "").split())
+    gerekce = " ".join(str(gerekce or "").split())
+    if len(veren) > MAKS_SORUMLU_UZUNLUGU or len(gerekce) > MAKS_KARAR_GEREKCESI:
+        raise ValueError("Karar veren kişi veya gerekçe çok uzun.")
+    onceki = int(eski["yonlendirme_karari"] or 0)
+    degisti = karar != onceki
+    if not karar and not degisti:
+        if veren or gerekce:
+            raise KararEksik(KARAR_BASAMAK_GEREK)
+        return False
+    if karar and degisti and karar != oneri and not gerekce:
+        raise KararEksik(KARAR_GEREKCE_GEREK)
+    if karar and not degisti:       # aynı karar: yalnız kişi veya gerekçe düzeltilebilir
+        veren = veren or eski["yonlendirme_karar_veren"]
+        gerekce = gerekce or eski["yonlendirme_gerekcesi"]
+        oneri = int(eski["yonlendirme_onerisi"] or oneri)
+        if (veren, gerekce) == (eski["yonlendirme_karar_veren"], eski["yonlendirme_gerekcesi"]):
+            return False
+    veren = veren or aktor
+    ayrinti = f"{etiket[onceki]} → {etiket[karar]} · Karar veren: {veren}"
+    if karar:
+        ayrinti += f" · Öneri: {etiket[oneri]}"
+    if gerekce:
+        ayrinti += f" · Gerekçe: {gerekce}"
+    _islem(conn, takip_no, "Yönlendirme kararı (yetkili)", ayrinti, aktor)
+    conn.execute("UPDATE bildirimler SET yonlendirme_karari = ?, yonlendirme_onerisi = ?, yonlendirme_karar_veren = ?, "
+                 "yonlendirme_gerekcesi = ?, yonlendirme_karar_zamani = ? WHERE takip_no = ?",
+                 (karar, oneri, veren, gerekce, simdi(), takip_no) if karar else (0, 0, "", "", "", takip_no))
+    return True
+
+
 def durum_ve_birim_guncelle(takip_no: str, yeni_durum: str, yeni_birim: str, aktor: str, *,
                             sorumlu_kisi: str | None = None, nihai_oncelik: str | None = None,
-                            oncelik_notu: str = "") -> list[str]:
+                            oncelik_notu: str = "", karar: int | None = None, karar_onerisi: int = 0,
+                            karar_veren: str = "", karar_gerekcesi: str = "") -> list[str]:
     """Değişiklik yoksa hiçbir şey yazmaz. Dönüş: yapılan değişikliklerin listesi.
 
     v3: sorumlu_kisi (serbest metin, kalıcı) ve nihai_oncelik ("" = öneriyi kullan) isteğe bağlıdır;
     None verilirse o alan değiştirilmez. Her değişiklik işlem geçmişine yazılır.
+    v3.31: karar = yetkilinin yönlendirme basamağı (1-6; 0 = karar yok; None = dokunma). Öneriden farklı
+    kararda gerekçe zorunludur; eksikse KararEksik verilir ve formdaki hiçbir değişiklik kaydedilmez.
     """
     if yeni_durum not in DURUMLAR or yeni_birim not in BIRIMLER:
         raise ValueError("Geçersiz durum veya birim.")
@@ -498,7 +555,8 @@ def durum_ve_birim_guncelle(takip_no: str, yeni_durum: str, yeni_birim: str, akt
     oncelik_notu = (oncelik_notu or "").strip()[:300]
     degisiklikler: list[str] = []
     with baglanti() as conn:
-        eski = conn.execute("SELECT durum, birim, sorumlu_kisi, nihai_oncelik FROM bildirimler WHERE takip_no = ?",
+        eski = conn.execute("SELECT durum, birim, sorumlu_kisi, nihai_oncelik, yonlendirme_karari, yonlendirme_onerisi, "
+                            "yonlendirme_karar_veren, yonlendirme_gerekcesi FROM bildirimler WHERE takip_no = ?",
                             (takip_no,)).fetchone()
         if eski is None:
             raise LookupError("Kayıt bulunamadı.")
@@ -520,6 +578,8 @@ def durum_ve_birim_guncelle(takip_no: str, yeni_durum: str, yeni_birim: str, akt
             _islem(conn, takip_no, "Nihai öncelik değiştirildi", ayrinti, aktor)
             conn.execute("UPDATE bildirimler SET nihai_oncelik = ? WHERE takip_no = ?", (nihai_oncelik, takip_no))
             degisiklikler.append("oncelik")
+        if karar is not None and _karar_isle(conn, takip_no, eski, karar, karar_onerisi, karar_veren, karar_gerekcesi, aktor):
+            degisiklikler.append("karar")
         if degisiklikler:
             conn.execute(
                 "UPDATE bildirimler SET durum = ?, birim = ?, son_guncelleme = ? WHERE takip_no = ?",
@@ -956,7 +1016,8 @@ def denetim_getir(limit: int = 300) -> list[dict]:
 _CSV_ALANLARI = ("takip_no", "olusturma_zamani", "son_guncelleme", "olay_turu", "ortam", "zaman_bilgisi",
                  "tekrar_durumu", "durum", "birim", "oncelik", "kategoriler", "anonim", "maskelenen", "aciklama",
                  "sorumlu_kisi", "devam_durumu", "acil_destek", "oncelik_onerisi", "nihai_oncelik", "demo",
-                 "risk_puani", "ai_ozet", "spam_durumu")
+                 "risk_puani", "ai_ozet", "spam_durumu", "yonlendirme_karari", "yonlendirme_karar_veren",
+                 "yonlendirme_karar_zamani", "yonlendirme_gerekcesi")
 _CSV_KIMLIK = ("ad", "soyad", "sinif")
 
 

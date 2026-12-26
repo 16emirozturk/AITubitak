@@ -1,8 +1,10 @@
-"""v3.26 DENEME: pasif yönlendirme basamakları (yalnız yetkili inceleme ekranında, öğrenci görmez).
+"""Pasif yönlendirme basamakları (v3.26) ve yetkilinin son kararı (v3.31). Yalnız yetkili inceleme ekranında; öğrenci görmez.
 
 Bildirim ayrıntısında 6 basamak yeşilden kırmızıya gösterilir. Sistem bir basamağı ÖNERİR (vurgulu),
 altta altı basamağın hepsi görünür. Butonlar PASİFTİR: tıklanmaz, hiçbir işlem başlatmaz, veritabanına
-hiçbir şey yazmaz. Kararı yetkili kişi okul protokolüne göre verir.
+hiçbir şey yazmaz. SON KARARI yetkili kişi "İnceleme ve yönlendirme" formunda seçer (karar_alanlari); karar
+db.durum_ve_birim_guncelle ile kaydedilir, öneriden ayrı gösterilir ve kimseye otomatik haber göndermez.
+Öneri hiçbir zaman kendiliğinden karar sayılmaz: yetkili seçmedikçe "Henüz karar verilmedi" yazar.
 
 Eşleme (açıklanabilir, iki tablonun büyüğü):
   Öncelik önerisi : Mavi→1, Sarı→3, Turuncu→5, Kırmızı→6
@@ -11,7 +13,8 @@ Eşleme (açıklanabilir, iki tablonun büyüğü):
   İstisna (kullanıcı kararı, 2026-12-19): metinde KENDİNE ZARAR sinyali var ve şiddet/silah/tehdit sinyali
   YOKSA öneri 5. basamaktır (psikiyatri desteği), 6 (polis) değil. Şiddet sinyali de varsa 6 kalır.
 
-ÇIKARMAK İÇİN: bu dosyayı silmek yeter. app.py ve i18n.py dosya yoksa bu özelliği sessizce atlar.
+ÇIKARMAK İÇİN: bu dosyayı silmek yeter. app.py ve i18n.py dosya yoksa bu özelliği sessizce atlar
+(kayıtlı kararlar veritabanında ve işlem geçmişinde kalır).
 Bu modül streamlit veya i18n içe aktarmaz (i18n.py çeviri sözlüğünü buradan okur; döngü olmasın).
 """
 from __future__ import annotations
@@ -42,6 +45,21 @@ T_G_NIHAI = "Yetkilinin belirlediği nihai öncelik daha yüksek olduğu için �
 T_NOT = ("Butonlar bilgi amaçlıdır; tıklanmaz ve hiçbir işlem başlatmaz. "
          "Kararı yetkili kişi okul protokolüne göre verir. Öneri yüksek riskte düşürülemez.")
 T_TUM = "Tüm basamaklar"
+T_KARAR = "Yetkili kararı"
+T_KARAR_YOK = "Henüz karar verilmedi"          # db.KARAR_YOK ile aynı metin
+T_KARAR_NEREDE = "Son kararı aşağıdaki “İnceleme ve yönlendirme” bölümünden yetkili kişi verir."
+T_AYNI = "Öneriyle aynı."
+T_FARKLI = "Öneriden farklı."
+T_O_ANKI = "Karar anındaki öneri:"
+T_VEREN = "Karar veren:"
+T_GEREKCE = "Gerekçe:"
+T_ONERI = "Öneri:"
+T_F_BASAMAK = "Yönlendirme basamağı (yetkili kararı)"
+T_F_VEREN = "Kararı veren yetkili kişi (isteğe bağlı)"
+T_F_VEREN_IPUCU = "Boş bırakılırsa hesap adınız yazılır"
+T_F_GEREKCE = "Karar gerekçesi (öneriden farklıysa zorunlu)"
+T_F_NOT = ("Öneri yalnız yol gösterir; son karar sizindir. Karar yalnız kayda geçer: "
+           "aileye, polise veya başka birine otomatik haber gitmez.")
 T_G_KENDINE_ZARAR = ("Metinde kendine zarar sinyali var; şiddet veya silah sinyali olmadığı için "
                      "psikiyatri desteği önerildi.")
 
@@ -134,10 +152,14 @@ _CSS = (
     ".yb-alt{font-size:.78rem;font-weight:700;color:#5b6b7e;margin:.7rem 0 .35rem}"
     ".yb-liste{display:flex;flex-wrap:wrap;gap:.4rem}"
     ".yb-liste .yb-btn{opacity:.6}.yb-liste .yb-secili{opacity:1;border-color:#1e293b}"
+    ".yb-iki{display:flex;flex-wrap:wrap;gap:.8rem 1.6rem}.yb-iki>div{flex:1 1 15rem;min-width:0}"
+    ".yb-etiket.yb-yetkili{background:#1e293b}.yb-bos{font-size:.92rem;font-weight:600;color:#475569;padding:.4rem 0}"
+    ".yb-metin{overflow-wrap:anywhere}"
     ".yb-not{font-size:.78rem;color:#5b6b7e;margin-top:.55rem}"
     "html.go-koyu .yb-kutu{background:#121e30;border-color:#2b3c53}"
     "html.go-koyu .yb-gerekce,html.go-koyu .yb-alt,html.go-koyu .yb-not{color:#a3b3c6}"
     "html.go-koyu .yb-liste .yb-secili{border-color:#eef3f9}"
+    "html.go-koyu .yb-bos{color:#a3b3c6}html.go-koyu .yb-etiket.yb-yetkili{background:#eef3f9;color:#121e30}"
     "</style>"
 )
 
@@ -147,17 +169,40 @@ def _dugme(no: int, etiket: str, renk: str, tr, ek_sinif: str = "") -> str:
             f"<span class='yb-no'>{no}</span>{html.escape(tr(etiket))}</span>")
 
 
-def html_uret(oneri: BasamakOnerisi, ai_kullanildi: bool, tr=lambda s: s) -> str:
-    """Pasif butonların HTML'i (yalnız <span>; form, bağlantı veya tıklanabilir öğe yok)."""
+def _karar_html(k: dict, oneri: int, tr, zaman_bicimi) -> str:
+    """Yetkilinin kayıtlı kararı. Kişi adı ve gerekçe yetkilinin yazdığı metindir: kaçışlanır, çevrilmez."""
+    baslik = f"<div class='yb-etiket yb-yetkili'>✓ {html.escape(tr(T_KARAR))}</div>"
+    no = int(k.get("yonlendirme_karari") or 0)
+    if not 1 <= no <= len(BASAMAKLAR):
+        return (f"{baslik}<div class='yb-bos'>{html.escape(tr(T_KARAR_YOK))}</div>"
+                f"<div class='yb-gerekce'>{html.escape(tr(T_KARAR_NEREDE))}</div>")
+    _, etiket, renk = BASAMAKLAR[no - 1]
+    o_anki = int(k.get("yonlendirme_onerisi") or 0)
+    satirlar = [html.escape(zaman_bicimi(k.get("yonlendirme_karar_zamani") or "")),
+                f"<b>{html.escape(tr(T_VEREN))}</b> {html.escape(k.get('yonlendirme_karar_veren') or '—')}",
+                html.escape(tr(T_AYNI if no == oneri else T_FARKLI))]
+    if o_anki != oneri and 1 <= o_anki <= len(BASAMAKLAR):      # öneri karardan sonra değişmiş
+        satirlar.append(f"{html.escape(tr(T_O_ANKI))} {o_anki} · {html.escape(tr(BASAMAKLAR[o_anki - 1][1]))}")
+    if k.get("yonlendirme_gerekcesi"):
+        satirlar.append(f"<b>{html.escape(tr(T_GEREKCE))}</b> {html.escape(k['yonlendirme_gerekcesi'])}")
+    return (f"{baslik}{_dugme(no, etiket, renk, tr, 'yb-buyuk')}"
+            + "".join(f"<div class='yb-gerekce yb-metin'>{s}</div>" for s in satirlar))
+
+
+def html_uret(oneri: BasamakOnerisi, ai_kullanildi: bool, tr=lambda s: s, kayit: dict | None = None,
+              zaman_bicimi=str) -> str:
+    """Pasif butonların HTML'i (yalnız <span>; form, bağlantı veya tıklanabilir öğe yok).
+    Solda öneri, sağda yetkilinin kayıtlı kararı ayrı ayrı gösterilir."""
     no, etiket, renk = BASAMAKLAR[oneri.basamak - 1]
     gerekce = " ".join(html.escape(tr(g)) for g in oneri.gerekceler)
     liste = "".join(_dugme(n, e, r, tr, "yb-secili" if n == oneri.basamak else "") for n, e, r in BASAMAKLAR)
     return (
         f"{_CSS}<div class='yb-kutu' data-surum='{SURUM}'>"
         f"<div class='yb-ust'>{html.escape(tr(T_BASLIK))}</div>"
-        f"<div class='yb-etiket'>★ {html.escape(tr(T_AI if ai_kullanildi else T_KURAL))}</div>"
+        f"<div class='yb-iki'><div><div class='yb-etiket'>★ {html.escape(tr(T_AI if ai_kullanildi else T_KURAL))}</div>"
         f"{_dugme(no, etiket, renk, tr, 'yb-buyuk')}"
-        f"<div class='yb-gerekce'>{gerekce}</div>"
+        f"<div class='yb-gerekce'>{gerekce}</div></div>"
+        f"<div>{_karar_html(kayit or {}, oneri.basamak, tr, zaman_bicimi)}</div></div>"
         f"<div class='yb-alt'>{html.escape(tr(T_TUM))}</div>"
         f"<div class='yb-liste' role='list'>{liste}</div>"
         f"<div class='yb-not'>{html.escape(tr(T_NOT))} · {SURUM}</div></div>"
@@ -165,10 +210,49 @@ def html_uret(oneri: BasamakOnerisi, ai_kullanildi: bool, tr=lambda s: s) -> str
 
 
 def goster(st, k: dict, tr) -> None:
-    """Bildirim inceleme ayrıntısına (yalnız yetkili) pasif basamakları çizer."""
+    """Bildirim inceleme ayrıntısına (yalnız yetkili) pasif basamakları ve kayıtlı kararı çizer."""
+    import i18n
+    # Metinler burada tek tek çevrilir. Çeviri sarmalayıcısı atlanır ki yetkilinin yazdığı gerekçe değişmesin.
+    yaz = getattr(st, "_guvenli_okul_originals", {}).get("markdown", st.markdown)
+    yaz(html_uret(kayit_icin(k), _ai_mi(k), tr, k, i18n.format_timestamp), unsafe_allow_html=True)
+
+
+def _ai_mi(k: dict) -> bool:
     import db
-    ai = k.get("ai_kaynagi") not in ("", None, db.AI_BEKLIYOR)
-    st.markdown(html_uret(kayit_icin(k), ai, tr), unsafe_allow_html=True)
+    return k.get("ai_kaynagi") not in ("", None, db.AI_BEKLIYOR)
+
+
+def karar_alanlari(st, k: dict, tr) -> dict:
+    """İnceleme formundaki karar alanları. Dönüş: db.durum_ve_birim_guncelle için adlandırılmış değerler."""
+    import db
+    oneri = kayit_icin(k).basamak
+    ad = {no: f"{no} · {tr(etiket)}" for no, etiket, _ in BASAMAKLAR}
+    # Karar her kaydedildiğinde anahtar değişir: gerekçe kutusu boşalır ve eski sekme yeni kararı ezemez.
+    ek = f"{k['takip_no']}_{k.get('yonlendirme_karar_zamani') or ''}"
+    mevcut = int(k.get("yonlendirme_karari") or 0)
+    karar = st.selectbox(T_F_BASAMAK, [0, *ad], index=mevcut if mevcut in ad else 0, key=f"karar_{ek}",
+                         format_func=lambda n: ad.get(n) or tr(T_KARAR_YOK))
+    st.caption(f"★ {tr(T_AI if _ai_mi(k) else T_KURAL)}: {ad[oneri]}. {tr(T_F_NOT)}")
+    s1, s2 = st.columns(2)
+    veren = s1.text_input(T_F_VEREN, max_chars=db.MAKS_SORUMLU_UZUNLUGU, key=f"karar_veren_{ek}",
+                          placeholder=T_F_VEREN_IPUCU)
+    gerekce = s2.text_input(T_F_GEREKCE, max_chars=db.MAKS_KARAR_GEREKCESI, key=f"karar_gerekce_{ek}")
+    return dict(karar=karar, karar_onerisi=oneri, karar_veren=veren, karar_gerekcesi=gerekce)
+
+
+def karar_notu_cevir(notu: str, tr) -> str:
+    """İşlem geçmişindeki 'Karar veren: … · Öneri: … · Gerekçe: …' satırında yalnız etiketleri çevirir."""
+    if not notu.startswith(T_VEREN):
+        return notu
+    parcalar = []
+    for p in notu.split(" · ", 2):      # gerekçenin içindeki " · " bölünmez
+        for t in (T_VEREN, T_ONERI, T_GEREKCE):
+            if p.startswith(t + " "):
+                deger = p[len(t) + 1:]
+                p = f"{tr(t)} {tr(deger) if t == T_ONERI else deger}"
+                break
+        parcalar.append(p)
+    return " · ".join(parcalar)
 
 
 # ------------------------------------------------------------------ çeviriler (7 dil; i18n.py yükler)

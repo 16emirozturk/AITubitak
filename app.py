@@ -61,7 +61,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.30.4"
+APP_SURUMU = "3.31.0"
 ss = st.session_state
 
 
@@ -464,6 +464,8 @@ def gecmis_ayrinti_cevir(ayrinti: str) -> str:
         return ""
     ana, ayrac, not_kismi = ayrinti.partition(" · ")
     parcalar = [_tr(x) for x in ana.split(" → ")]
+    if yonlendirme is not None:
+        not_kismi = yonlendirme.karar_notu_cevir(not_kismi, _tr)
     return " → ".join(parcalar) + (ayrac + not_kismi if ayrac else "")
 
 
@@ -1032,11 +1034,14 @@ def _inceleme_formlari(k: dict) -> None:
                                                                      else f"{_tr(v)} · {_tr(onc.SEVIYE_ACIKLAMA[v])}"))
         oncelik_notu = d2.text_input("Öncelik değişikliği gerekçesi (isteğe bağlı)", max_chars=300,
                                      key=f"oncelik_notu_{no}")
+        karar = {} if yonlendirme is None else yonlendirme.karar_alanlari(st, k, _tr)
         kaydet = st.form_submit_button("Değişiklikleri kaydet", type="primary")
     if kaydet:
         try:
             degisen = db.durum_ve_birim_guncelle(no, durum, birim, ss.yonetici_adi, sorumlu_kisi=sorumlu,
-                                                 nihai_oncelik=nihai, oncelik_notu=oncelik_notu)
+                                                 nihai_oncelik=nihai, oncelik_notu=oncelik_notu, **karar)
+        except db.KararEksik as e:
+            st.error(_tr(str(e)) + " " + _tr("Formdaki değişiklikler henüz kaydedilmedi."))
         except (sqlite3.Error, ValueError, LookupError):
             st.error(_tr("Değişiklik kaydedilemedi. Lütfen yeniden deneyin."))
         else:

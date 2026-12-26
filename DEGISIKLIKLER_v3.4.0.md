@@ -276,3 +276,14 @@ Başka bir yapay zekâdan alınan ikinci 60 metin ve argo sözlüğü (yalnız y
 - **Yanlış alarm:** tırnaklı 'bomba' gibi artık alarm vermez.
 - **Kurallardan sonra aynı metinler:** 19/20 öne çıkar, 3/20 yanlış alarm. Kurallar bu metinlere bakılarak yazıldığı için başarı oranı değildir.
 - Test: testler/test_v3304_baglam_kurallari.py.
+
+## v3.31.0
+Yönlendirme basamağında son kararı yetkili verir.
+- **Form:** "İnceleme ve yönlendirme" bölümüne "Yönlendirme basamağı (yetkili kararı)", "Kararı veren yetkili kişi" ve "Karar gerekçesi" eklendi. Varsayılan "Henüz karar verilmedi"dir; öneri kendiliğinden karar sayılmaz.
+- **Gerekçe:** öneriden farklı kararda zorunludur. Eksikse formdaki hiçbir değişiklik kaydedilmez, yazılanlar kaybolmaz.
+- **Kart:** öneri ile yetkili kararı ayrı gösterilir (karar, tarih, karar veren, gerekçe). Öneri karardan sonra değiştiyse karar anındaki öneri de yazar. Butonlar pasif kalır.
+- **Geçmiş:** her karar, değişiklik ve geri alma işlem geçmişine yazılır. CSV'ye dört karar sütunu eklendi.
+- **Karar hiçbir işlem başlatmaz:** öncelik, risk puanı ve acil listesi değişmez; kimseye otomatik haber gitmez.
+- **Yetki:** kararı Kurucu ve öğrenci görmez.
+- **Veritabanı:** `bildirimler` tablosuna 5 sütun eklenir, şema numarası 6 kalır. v3.30.4 koduyla denendi: aynı veritabanını ve yeni yedeği açar.
+- Çeviriler: i18n_v331.py (7 dil). Test: testler/test_v331_yetkili_karari.py.

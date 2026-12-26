@@ -3335,3 +3335,11 @@ from i18n_v330 import DILLER as _V330_DIL, METINLER as _V330
 for _k, _ceviri in _V330.items():
     for _language, _v in zip(_V330_DIL, _ceviri, strict=True):
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+
+
+# v3.31: yönlendirme basamağında yetkili kararı. Metinler tam eşleşmeyle çevrilir; başka cümlelerin içine karışmaz.
+from i18n_v331 import DILLER as _V331_DIL, METINLER as _V331
+for _k, _ceviri in _V331.items():
+    for _language, _v in zip(_V331_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+EXACT_ONLY.update(_V331)
