@@ -7,6 +7,7 @@ import io
 import json
 import sqlite3
 import time
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -285,6 +286,8 @@ def test_elle_durur_ve_kaldigi_yerden_surer(temiz_veritabani, groq, eylem, neden
     (RuntimeError("HTTP 429: Rate limit reached in organization `org_gizli`"), tm.N_KOTA, 1),
     (RuntimeError("HTTP 401: Invalid API Key"), tm.N_ANAHTAR, 1),
     (TimeoutError("The read operation timed out"), tm.N_ZAMAN, 2),
+    (urllib.error.URLError("[Errno -2] Name or service not known"), tm.N_BAGLANTI, 2),
+    (ConnectionResetError("Connection reset by peer"), tm.N_BAGLANTI, 2),
     (RuntimeError("HTTP 503: down"), tm.N_SERVIS, 2)])
 def test_servis_hatasinda_durur_gercek_analizi_bozmaz(temiz_veritabani, groq, hata, neden, denenen):
     def davranis(govde):
@@ -293,7 +296,8 @@ def test_servis_hatasinda_durur_gercek_analizi_bozmaz(temiz_veritabani, groq, ha
     tur = _ac_ve_tur()
     _parti(tur)
     s = tm.sonuclar(tur)
-    assert tm.ilerleme()["neden"] == tm.D_YZ and len(s) == denenen and {x["yz_hatasi"] for x in s} == {neden}
+    i = tm.ilerleme()
+    assert (i["neden"], i["ayrinti"], i["kod"]) == (tm.D_YZ, neden, "") and len(s) == denenen and {x["yz_hatasi"] for x in s} == {neden}
     assert all(x["puan"] == x["kural_puani"] and x["yz_puani"] is None for x in s)
     assert "org_gizli" not in tm.csv_uret(tm.turlar()[0], s).decode("utf-8-sig")
     # gerçek bildirimlerin devre kesicisi, son hatası ve model tercihi testten etkilenmez
@@ -327,7 +331,28 @@ def test_beklenmeyen_hata_uygulamayi_dusurmez(temiz_veritabani, groq, monkeypatc
     tur = _ac_ve_tur()
     monkeypatch.setattr(tm.risk, "analiz_et", lambda *a, **k: 1 / 0)
     _parti(tur)
-    assert tm.ilerleme()["neden"] == tm.D_HATA and tm.sonuclar(tur) == [] and not tm.calisiyor_mu()
+    i = tm.ilerleme()
+    assert i["neden"] == tm.D_HATA and tm.sonuclar(tur) == [] and not tm.calisiyor_mu()
+    assert i["ayrinti"] == tm.H_DIGER and i["kod"].startswith("ZeroDivisionError · test_v332_test_modu.py:")
+
+
+@pytest.mark.parametrize("hata, tur_adi", [
+    (AttributeError("gsk_gizli"), tm.H_ESKI), (ImportError("gsk_gizli"), tm.H_ESKI), (sqlite3.OperationalError("database is locked"), tm.H_DB),
+    (FileNotFoundError("gsk_gizli"), tm.H_DOSYA), (RuntimeError("gsk_gizli uydurma metin"), tm.H_DIGER)])
+def test_hata_turu_ekranda_gorunur_iletisi_sizmaz(temiz_veritabani, groq, monkeypatch, hata, tur_adi):
+    """v3.32.1: ekranda hatanın türü yazar; iletisi (anahtar veya metin içerebilir) hiçbir yere yazılmaz."""
+    tur = _ac_ve_tur()
+
+    def patla(*a, **k):
+        raise hata
+    monkeypatch.setattr(tm.risk, "analiz_et", patla)
+    _parti(tur)
+    i = tm.ilerleme()
+    assert i["ayrinti"] == tur_adi and i["kod"].startswith(type(hata).__name__ + " · ")
+    with db.baglanti() as c:
+        gunluk = " ".join(str(tuple(r)) for r in c.execute("SELECT * FROM denetim_kaydi"))
+    assert tur_adi in gunluk and "gsk_gizli" not in gunluk + str(i) and "locked" not in str(i)
+    monkeypatch.undo()
 
 
 def test_acik_devre_kesiciye_uyar(temiz_veritabani, groq):
@@ -475,7 +500,7 @@ def test_ekran_cevrilir(temiz_veritabani, groq, monkeypatch, i, dil):
 
 
 def test_tum_iletilerin_cevirisi_var():
-    sabit = [v for k, v in vars(tm).items() if k[:2] in ("D_", "E_", "N_", "S_") and isinstance(v, str)] + list(tm.GRUPLAR.values())
+    sabit = [v for k, v in vars(tm).items() if k[:2] in ("D_", "E_", "H_", "N_", "S_") and isinstance(v, str)] + list(tm.GRUPLAR.values())
     assert not [s for s in sabit if s not in i18n.CATALOG or any(s not in t for t in i18n.MULTI_CATALOG.values())]
 
 

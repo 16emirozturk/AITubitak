@@ -1,4 +1,4 @@
-# Güvenli Okul — Bildirim ve Takip Platformu (v3.32.0)
+# Güvenli Okul — Bildirim ve Takip Platformu (v3.32.1)
 
 Okullarda akran zorbalığı bildirimlerini toplamak, **insan incelemesi** için önceliklendirmek ve süreci
 izlenebilir kılmak için hazırlanmış bir Streamlit prototipidir. Karar veren bir sistem **değildir**.

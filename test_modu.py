@@ -16,6 +16,7 @@ import re
 import sqlite3
 import threading
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -53,7 +54,7 @@ D_BITTI, D_ELLE = "Parti tamamlandı.", "Test durduruldu."
 D_KAPATILDI = "Test modu kapatıldığı için parti durdu."
 D_GERCEK = "Yeni gerçek bildirim geldiği için test durdu. Birkaç dakika sonra devam edebilirsiniz."
 D_YZ = "Yapay zekâ yanıt vermediği için parti durdu. Bir süre sonra devam edebilirsiniz."
-D_HATA = "Beklenmeyen bir hata nedeniyle parti durdu. Önceki sonuçlar duruyor; devam edebilirsiniz."
+D_HATA = "Site içindeki bir hata yüzünden parti durdu. Önceki sonuçlar duruyor. Bu ekranın görüntüsünü alın; düğmeye tekrar basmayın."
 E_CALISIYOR = "Bir test partisi zaten çalışıyor."
 E_KAPALI = "Test modu kapalı."
 E_BEKLE = "Partiler arasında en az bir dakika beklenmeli."
@@ -62,7 +63,12 @@ E_TAMAM = "Bu turdaki metinlerin hepsi denendi."
 N_KAPALI = "Yapay zekâ kapalı"
 N_KOTA, N_ANAHTAR, N_ZAMAN = "Kota doldu", "Anahtar kabul edilmedi", "Yanıt süresi doldu"
 N_BICIM, N_DEVRE, N_SERVIS = "Yanıt biçimi hatalı", "Kısa süreli bekleme (önceki hatalar)", "Servis hatası"
-NEDENLER = (N_KAPALI, N_KOTA, N_ANAHTAR, N_ZAMAN, N_BICIM, N_DEVRE, N_SERVIS)
+N_BAGLANTI, N_MASKE = "Yapay zekâ bağlantı hatası", "Ad gizleme çalışmadı, metin gönderilmedi"
+NEDENLER = (N_KAPALI, N_KOTA, N_ANAHTAR, N_ZAMAN, N_BICIM, N_DEVRE, N_SERVIS, N_BAGLANTI, N_MASKE)
+# Sitenin kendi hataları (D_HATA ile birlikte gösterilir)
+H_ESKI, H_DB = "Site güncellemeden sonra tam yenilenmedi", "Veritabanı meşgul veya yazılamıyor"
+H_DOSYA, H_DIGER = "Dosya okunamadı", "Bilinmeyen hata"
+HATALAR = (H_ESKI, H_DB, H_DOSYA, H_DIGER)
 S_YAKALANDI, S_KACTI, S_DOGRU, S_ALARM = "Yakalandı", "Kaçtı", "Doğru", "Yanlış alarm"
 S_YUKSEK, S_DUSUK = "Beklenenden yüksek", "Beklenenden düşük"
 SAPMALAR = (S_YAKALANDI, S_KACTI, S_DOGRU, S_ALARM, S_YUKSEK, S_DUSUK)
@@ -135,7 +141,19 @@ def hata_nedeni(son_hata: str) -> str:
         return N_ZAMAN
     if "json" in h:
         return N_BICIM
+    if "isim maskeleme" in h:
+        return N_MASKE
+    if not kod and any(k in h for k in ("urlerror", "connection", "remotedisconnected", "gaierror", "ssl", "incompleteread")):
+        return N_BAGLANTI
     return N_SERVIS
+
+
+def hata_turu(e: BaseException) -> tuple[str, str]:
+    """(ekranda çevrilen tür, kısa teknik kod). Hatanın iletisi HİÇ alınmaz: içinde metin veya anahtar olabilir."""
+    tur = (H_ESKI if isinstance(e, (AttributeError, ImportError)) else H_DB if isinstance(e, sqlite3.Error)
+           else H_DOSYA if isinstance(e, OSError) else H_DIGER)
+    son = traceback.extract_tb(e.__traceback__)[-1:]
+    return tur, type(e).__name__ + (f" · {Path(son[0].filename).name}:{son[0].lineno}" if son else "")
 
 
 def metni_analiz_et(metin: str, form: dict, cfg: dict | None) -> dict:
@@ -286,7 +304,7 @@ def _gercek_trafik() -> bool:
 
 # ------------------------------------------------------------------ parti çalıştırıcı (tek iş, arka plan)
 _kilit = threading.Lock()
-_is: dict = {"thread": None, "dur": threading.Event(), "tur": 0, "toplam": 0, "biten": 0, "neden": ""}
+_is: dict = {"thread": None, "dur": threading.Event(), "tur": 0, "toplam": 0, "biten": 0, "neden": "", "ayrinti": "", "kod": ""}
 
 
 def calisiyor_mu() -> bool:
@@ -295,7 +313,7 @@ def calisiyor_mu() -> bool:
 
 
 def ilerleme() -> dict:
-    return {k: _is[k] for k in ("tur", "toplam", "biten", "neden")} | {"calisiyor": calisiyor_mu()}
+    return {k: _is[k] for k in ("tur", "toplam", "biten", "neden", "ayrinti", "kod")} | {"calisiyor": calisiyor_mu()}
 
 
 def durdur() -> None:
@@ -329,7 +347,7 @@ def baslat(tur_id: int, aktor: str) -> int:
                         f"TEST · tur {tur_id} · set {tur['set_no']} · metin {parti[0]['no']}-{parti[-1]['no']} ({len(parti)})")
         dur = threading.Event()
         t = threading.Thread(target=_calistir, args=(tur_id, parti, cfg, aktor, dur), daemon=True, name="test-modu")
-        _is.update(thread=t, dur=dur, tur=tur_id, toplam=len(parti), biten=0, neden="")
+        _is.update(thread=t, dur=dur, tur=tur_id, toplam=len(parti), biten=0, neden="", ayrinti="", kod="")
         t.start()
         return len(parti)
 
@@ -339,7 +357,7 @@ def _durma_nedeni(dur: threading.Event) -> str:
 
 
 def _calistir(tur_id: int, parti: list[dict], cfg: dict | None, aktor: str, dur: threading.Event) -> None:
-    neden, hatali = D_BITTI, 0
+    neden, ayrinti, kod, hatali = D_BITTI, "", "", 0
     try:
         for i, m in enumerate(parti):
             if i:
@@ -353,13 +371,13 @@ def _calistir(tur_id: int, parti: list[dict], cfg: dict | None, aktor: str, dur:
             _is["biten"] = i + 1
             hatali = hatali + 1 if cfg and s["yz_hatasi"] else 0
             if (hatali >= PES_PESE_HATA or (cfg and s["yz_hatasi"] in (N_KOTA, N_DEVRE, N_ANAHTAR))) and i + 1 < len(parti):
-                neden = D_YZ
+                neden, ayrinti = D_YZ, s["yz_hatasi"]
                 break
-    except Exception:      # test asla uygulamayı düşürmez; yazılmış sonuçlar durur
-        neden = D_HATA
-    _is["neden"] = neden
+    except Exception as e:      # test asla uygulamayı düşürmez; yazılmış sonuçlar durur
+        neden, (ayrinti, kod) = D_HATA, hata_turu(e)
+    _is.update(ayrinti=ayrinti, kod=kod, neden=neden)
     try:
-        db.denetim_ekle(aktor, "Kurucu: Test partisi bitti", f"TEST · tur {tur_id} · {_is['biten']}/{len(parti)} metin · {neden}")
+        db.denetim_ekle(aktor, "Kurucu: Test partisi bitti", f"TEST · tur {tur_id} · {_is['biten']}/{len(parti)} metin · {neden}" + (f" · {ayrinti}" if ayrinti else "") + (f" · {kod}" if kod else ""))
     except Exception:
         pass
 

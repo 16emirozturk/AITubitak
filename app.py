@@ -7,19 +7,64 @@ degerlendirme.py (ölçüm) · stil.py (CSS).
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import inspect
 import json
+import os
 import re
 import secrets
 import sqlite3
+import sys
 import tempfile
+import threading
 import time
+import types
 from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
+
+
+def _surec_baslangici() -> float:
+    """Bu Python sürecinin başladığı an (epoch). Okunamazsa sonsuz döner; o zaman ilk çalıştırmada yenileme yapılmaz."""
+    try:
+        acilis = next(int(s.split()[1]) for s in open("/proc/stat", encoding="ascii") if s.startswith("btime"))
+        tik = int(open("/proc/self/stat", encoding="utf-8").read().rsplit(")", 1)[1].split()[19])
+        return acilis + tik / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration, AttributeError):
+        return float("inf")
+
+
+def _kodu_tazele() -> str:
+    """v3.32.1: Siteye yeni kod yüklenince eski modüller bellekte kalmasın.
+
+    Streamlit, yükleme anında açık sekme yoksa değişen modülleri bellekten atmaz: yeni app.py eski modüllerle çalışır
+    (v3.32.0'da Test modu bu yüzden durdu). Kod dosyaları değiştiyse sitenin modülleri bir kez bellekten çıkarılır ve
+    aşağıdaki import satırları yenilerini yükler. Dönüş: kodun izi (değişince veritabanı hazırlığı da yeniden çalışır)."""
+    klasor = Path(__file__).resolve().parent
+    kayit = sys.modules.setdefault("_guvenli_okul_kod_izi", types.ModuleType("_guvenli_okul_kod_izi"))
+    kilit = kayit.__dict__.setdefault("kilit", threading.Lock())
+    with kilit:
+        onceki = getattr(kayit, "iz", None)
+        try:
+            dosyalar = [(d.name, d.stat().st_mtime_ns, d.stat().st_size) for d in sorted(klasor.glob("*.py"))]
+        except OSError:      # dosyalar tam bu anda değişiyor: sonraki yenilemede bakılır
+            return onceki or ""
+        iz = hashlib.sha256(repr(dosyalar).encode()).hexdigest()[:16]
+        if iz != onceki:
+            # Süreçteki ilk çalıştırmada yalnız süreç başladıktan sonra dosya değiştiyse yenilenir (2 sn: saat yuvarlaması).
+            if onceki or max(z for _, z, _ in dosyalar) / 1e9 > _surec_baslangici() + 2:
+                for ad, modul in list(sys.modules.items()):
+                    yol = getattr(modul, "__file__", None)
+                    if ad != "__main__" and yol and Path(yol).parent == klasor:
+                        sys.modules.pop(ad, None)
+            kayit.iz = iz
+        return iz
+
+
+_KOD_IZI = _kodu_tazele()      # sitenin kendi modüllerinden ÖNCE çalışmalı
 
 import db
 import ek_sayfalar
@@ -62,7 +107,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.32.0"
+APP_SURUMU = "3.32.1"
 ss = st.session_state
 
 
@@ -84,7 +129,7 @@ DEMO_MODU = _secret("uygulama", "demo_modu", "false").lower() == "true"
 
 
 @st.cache_resource
-def _veritabanini_hazirla() -> bool:
+def _veritabanini_hazirla(kod_izi: str) -> bool:      # kod_izi: yeni kod yüklenince bir kez daha çalışsın
     db.hazirla()
     db.anonim_hazirla()   # v2.1: tam anonim akış tabloları (mevcut veriye dokunmaz)
     uzak_yedek.acilista_geri_yukle()   # veritabanı boşsa (site yeniden başladıysa) son şifreli yedeği geri yükler
@@ -92,7 +137,7 @@ def _veritabanini_hazirla() -> bool:
     return True
 
 
-_veritabanini_hazirla()
+_veritabanini_hazirla(_KOD_IZI)
 
 # ------------------------------------------------------------ oturum durumu
 
@@ -1973,7 +2018,10 @@ def _test_modu_karti() -> None:
 def _test_parti_dugmesi(tur: dict) -> None:
     son = test_modu.ilerleme()
     if son["neden"] and son["tur"] == tur["id"]:
-        (st.success if son["neden"] == test_modu.D_BITTI else st.warning)(son["neden"])
+        if son["ayrinti"]:
+            st.warning(f"{_tr(son['neden'])}\n\n{_tr('Hata türü:')} **{_tr(son['ayrinti'])}**" + (f" ({son['kod']})" if son["kod"] else ""))
+        else:
+            (st.success if son["neden"] == test_modu.D_BITTI else st.warning)(son["neden"])
     if tur["arsiv"]:
         return
     yz = db.ayar_getir("yapay_zeka", "acik") != "kapali" and llm_analiz.etkin_mi()

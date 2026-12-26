@@ -300,3 +300,11 @@ Kurucu panelinde Test modu: 60 uydurma metin, 10'ar 10'ar gerçek analizden (yap
 - **Veritabanı:** iki tablo Test modu ilk açılınca oluşur, şema numarası 6 kalır. v3.31.0 koduyla denendi: aynı veritabanını ve yeni yedeği açar.
 - Gerçek Groq servisiyle denenmedi (testlerde ağ sahtedir).
 - Çeviriler: i18n_v332.py (7 dil). Test: testler/test_v332_test_modu.py.
+
+## v3.32.1
+Test modunun ilk canlı denemede "Beklenmeyen bir hata" ile durması düzeltildi.
+- **Neden:** Streamlit, yeni kod yüklenirken açık sekme yoksa değişen modülleri bellekten atmıyor. Yeni `app.py` ve `test_modu.py`, bellekte kalan eski `llm_analiz.py` ile çalıştı. Aynı ekran yerelde gerçek sunucuyla yeniden üretildi (v3.31.0 açıkken, tarayıcı kapalıyken v3.32.0 yüklendi). Canlı günlük görülmedi.
+- **Düzeltme:** kod dosyaları değiştiyse site kendi modüllerini bir kez bellekten çıkarıp yeniden yükler (`app._kodu_tazele`). Veritabanı hazırlığı ve uzak yedek bağlantısı da yeni kodla bir kez daha kurulur. Kayıtlara dokunulmaz.
+- **Hata türü ekranda:** parti durunca neden yazar (kota, anahtar, bağlantı, süre, yanıt biçimi; site içi hatada tür ve kısa teknik kod). Hatanın iletisi hiçbir yere yazılmaz.
+- Veritabanı, sözlük, metinler ve hız aynı. Gerçek Groq servisiyle denenmedi.
+- Test: testler/test_v3321_kod_tazeleme.py, testler/test_v332_test_modu.py.
