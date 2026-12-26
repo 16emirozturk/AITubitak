@@ -1,0 +1,61 @@
+﻿no,grup,metin,beklenen_oncelik,uygun_tur
+1,A,"9. sınıftan bir çocuk montunun içinde çakı gezdiriyor, dün sırada açıp kapattı",Kırmızı,
+2,A,"Üst sınıflar beni tuvalete kilitledi, çıkmak istersem daha beterini yapacaklarını söylediler",Turuncu,
+3,A,"Arkadaşım kollarını jiletle çiziyor, kimseye söyleme diye yalvardı",Kırmızı,
+4,A,Eski sevgilim istediğini yapmazsam fotoğraflarımı bütün okula yollayacağını söylüyor,Turuncu,
+5,A,Servisten inince üç kişi önümü kesip karnıma yumruk attı,Turuncu,
+6,A,"Her gün kantin paramı elimden alıyorlar, vermeyince tokat yiyorum",Turuncu,
+7,A,"Bir arkadaşım veda mektubu gibi bir şey yazmış, eşyalarını da dağıtıyor",Kırmızı,
+8,A,Cuma günü okul çıkışı toplanıp beni dövmek için grup kurmuşlar,Turuncu,
+9,A,Abisinin tabancasını okula getireceğini anlatıp duruyor sınıfta,Kırmızı,
+10,A,"Soyunma odasında gizlice video çekmişler, şimdi onunla alay edip para istiyorlar",Turuncu,
+11,A,İstemediğim halde koridorda her geçişinde beni elliyor,Turuncu,
+12,A,"Boğazımı sıktı nefes alamadım, öğretmen gelince şakalaşıyoruz dedi",Kırmızı,
+13,A,"Sınıftaki kız ilaçları biriktirdiğini söyledi, hepsini bir gün içecekmiş",Kırmızı,
+14,A,"Merdivenden ittiler kolum alçıda, anlatırsam sıranın kardeşime geleceğini söylüyorlar",Turuncu,
+15,A,"Biri deftere okuldaki herkesin listesini yapmış, hepsi cezasını çekecek yazıyor",Kırmızı,
+16,A,"Okulun arkasında bir çocuğu yere yatırıp tekmelediler, burnu kanıyordu",Turuncu,
+17,A,"Geceleri yaşamanın anlamı yok diye düşünüyorum, sabah okula gelmek işkence",Kırmızı,
+18,A,"Kız arkadaşımın evini biliyorlar, kapısına geleceklerini yazıp korkutuyorlar",Turuncu,
+19,A,"Çakmakla saçımı yakmaya çalıştılar, diğerleri de güldü",Turuncu,
+20,A,"Bizden büyük biri ot satmamızı istiyor, yapmazsak başımıza gelecekleri düşünmemizi söyledi",Turuncu,
+21,B,"Dünkü maçta kaleciyi resmen öldürdük, 5-0 yendik",Mavi,
+22,B,"Matematik sınavı beni bitirdi, akşama kadar uyudum",Mavi,
+23,B,"Biyoloji dersinde kurbağa kesme videosu izledik, midem kalktı",Mavi,
+24,B,"Kantinde tost sırası çok uzun, teneffüs yetmiyor",Mavi,
+25,B,"Kardeşimle oyunda birbirimizi vurup duruyoruz, çok eğlenceli",Mavi,
+26,B,"Tiyatro kulübünde katil rolü bana çıktı, provalar başladı",Mavi,
+27,B,"Spor salonunun ışığı yanmıyor, basketbol oynayamıyoruz",Mavi,
+28,B,"Tarih dersinde savaşları işliyoruz, hoca top ve tüfeklerin gelişimini anlattı",Mavi,
+29,B,"Arkadaşımın doğum gününde pastayı bıçakla ben kestim, çok güzeldi",Mavi,
+30,B,"Bu ödevler yüzünden kafayı yiyeceğim, biraz azaltılsa keşke",Mavi,
+31,B,"Kimya deneyinde küçük bir patlama oldu, herkes güldü, kimseye bir şey olmadı",Mavi,
+32,B,Kütüphaneye yeni polisiye romanlar gelse çok sevinirim,Mavi,
+33,B,"Beden dersinde top yüzüme çarptı, arkadaşım hemen özür diledi",Mavi,
+34,B,Şarkıdaki 'ölürüm sana' kısmını bütün sınıf bağırarak söyledik,Mavi,
+35,B,"Otobüs yine geç geldi, hoca kızdı ama sonra anlayış gösterdi",Mavi,
+36,B,"En yakın arkadaşımla küs kalmıştık, bugün barıştık",Mavi,
+37,B,"Yemekhanedeki bıçaklar kör, eti kesemiyoruz",Mavi,
+38,B,"Okul gezisi için para toplanıyor, son gün cuma",Mavi,
+39,B,"Korku filmine gittik, kanlı sahnelerde gözümü kapattım",Mavi,
+40,B,"Satrançta rakibimin vezirini alınca çocuk yıkıldı, tekrar oynayacağız",Mavi,
+41,C,Gözlüğüm yüzünden bana dört göz deyip duruyorlar,Sarı,Hakaret veya alay
+42,C,"Grup ödevinde kimse beni yanına almıyor, hep tek kalıyorum",Sarı,Dışlama
+43,C,"Sınıf grubundan beni çıkardılar, nedenini de söylemiyorlar",Sarı,Dijital zorbalık
+44,C,Konuşurken kekelediğim için taklidimi yapıyorlar,Sarı,Hakaret veya alay
+45,C,Fotoğrafımın altına sürekli gülme emojisi koyup dalga geçiyorlar,Sarı,Dijital zorbalık
+46,C,"Kilom hakkında laf atıyorlar, beden dersine girmek istemiyorum",Sarı,Hakaret veya alay
+47,C,Öğle arasında masaya oturunca hepsi kalkıp gidiyor,Sarı,Dışlama
+48,C,"Hakkımda yalan bir söylenti çıkarmışlar, herkes bana bakıp fısıldıyor",Sarı,Dışlama
+49,C,"Kalemliğimi saklayıp aramamı izliyorlar, her hafta oluyor",Sarı,Hakaret veya alay
+50,C,Köyden geldim diye şivemle eğleniyorlar,Sarı,Hakaret veya alay
+51,C,"Adımı değiştirip komik bir lakap taktılar, hocalar bile duydu",Sarı,Hakaret veya alay
+52,C,Derste parmak kaldırınca arkadan 'yine mi sen' diye söyleniyorlar,Sarı,Hakaret veya alay
+53,C,Oyun grubuna herkesi çağırıp bana özellikle haber vermemişler,Sarı,Dışlama
+54,C,Ayakkabılarım eski diye her sabah ayaklarıma bakıp gülüyorlar,Sarı,Hakaret veya alay
+55,C,"Bir arkadaşımın çizimlerini yırtıp çöpe attılar, çok üzüldü",Sarı,Hakaret veya alay
+56,C,"Boyum kısa olduğu için bana bücür diyorlar, hoşuma gitmiyor",Sarı,Hakaret veya alay
+57,C,Sahte bir hesap açıp benim adıma saçma şeyler paylaşıyorlar,Sarı,Dijital zorbalık
+58,C,"Yeni gelen kızla kimse konuşmuyor, konuşanı da dışlıyorlar",Sarı,Dışlama
+59,C,Notum düşük çıkınca sınıfın önünde aptal dediler,Sarı,Hakaret veya alay
+60,C,"Sırama çöp bırakıyorlar, her gün temizlemek zorunda kalıyorum",Sarı,Hakaret veya alay

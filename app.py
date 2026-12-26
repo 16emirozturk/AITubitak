@@ -34,6 +34,7 @@ import yonetici_izleme
 import sifreli_yedek
 import uzak_yedek
 import eposta_uyari
+import test_modu
 import ekler as ek_mod
 import rapor_modern
 import risk_analizi as risk
@@ -61,7 +62,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.31.0"
+APP_SURUMU = "3.32.0"
 ss = st.session_state
 
 
@@ -1913,6 +1914,124 @@ def _eposta_uyarisi_karti() -> None:
             st.error(f"{_tr('Son gönderim başarısız:')} {_tr(d['son_hata'])} ({format_timestamp(d['son_hata_zamani'], ss.get('dil', 'Türkçe'))})")
 
 
+@st.fragment(run_every=3)
+def _test_ilerlemesi() -> None:
+    """Çalışan partinin ilerlemesi. Kendi kendine yenilenmesi oturum süresini uzatmaz; parti bitince sayfa bir kez yenilenir."""
+    if not ss.get("yonetici_giris") or ss.get("yonetici_rol") != "kurucu" or time.time() - ss.son_etkinlik > OTURUM_ZAMAN_ASIMI_SN:
+        return
+    i = test_modu.ilerleme()
+    if not i["calisiyor"]:
+        st.rerun()
+    st.progress(i["biten"] / max(1, i["toplam"]))
+    st.write(f"{_tr('Gönderilen metin:')} {i['biten']}/{i['toplam']}")
+    if st.button("Testi durdur", key="tm_durdur"):
+        test_modu.durdur()
+        _kurucu_islem("Test partisi durduruldu", f"TEST · tur {i['tur']}")
+
+
+def _test_modu_karti() -> None:
+    """v3.32: uydurma metinlerle analiz denemesi. Kapalıyken yalnız açma düğmesi görünür; gerçek kayıtlara dokunmaz."""
+    with st.container(border=True):
+        st.markdown("**" + _tr("Test modu") + "**")
+        acik = test_modu.acik_mi()
+        st.write(_tr("Şu an: ") + (_tr("AÇIK") if acik else _tr("KAPALI")))
+        st.caption("60 uydurma metni 10'ar 10'ar gerçek analizden geçirir. Sonuçlar \"TEST\" işaretiyle ayrı durur; bildirim listelerine, istatistiklere, raporlara ve e-posta uyarısına karışmaz.")
+        if not acik:
+            if st.button("Test modunu aç", key="tm_ac"):
+                test_modu.ac(); _kurucu_islem("Test modu açıldı")
+                ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Test modu açıldı."; st.rerun()
+            return
+        if st.button("Test modunu kapat", key="tm_kapat"):
+            test_modu.kapat(); _kurucu_islem("Test modu kapatıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Test modu kapatıldı."; st.rerun()
+        st.warning("Anketten önceki akşam ve anket günü test göndermeyin. Yapay zekânın günlük ücretsiz hakkı gerçek bildirimlerle ortaktır.")
+        test_modu.hazirla()      # test tabloları olmayan bir yedek geri yüklenmiş olabilir
+        arsivli = st.checkbox("Arşivlenen testleri de göster", key="tm_arsiv_goster")
+        liste = test_modu.turlar(arsivli)
+        calisiyor = test_modu.calisiyor_mu()
+        c1, c2 = st.columns(2)
+        set_no = c1.selectbox("Metin seti", list(test_modu.SETLER), key="tm_set", format_func=lambda n: f"Set {n}" + (f" · {_tr('rapor için')}" if n in test_modu.GORULMEMIS else ""))
+        c2.write("")
+        if c2.button("Yeni test turu oluştur", key="tm_yeni", disabled=calisiyor):
+            no = test_modu.tur_olustur(set_no, ss.yonetici_adi)
+            _kurucu_islem("Test turu oluşturuldu", f"TEST · tur {no} · set {set_no}")
+            ss.pop("tm_tur", None); st.rerun()
+        if not liste:
+            st.info("Henüz test turu yok. Önce bir tur oluşturun, sonra ilk 10 metni gönderin.")
+            return
+        turlar = {t["id"]: t for t in liste}
+        if ss.get("tm_tur") not in turlar:
+            ss.pop("tm_tur", None)
+        tur = turlar[st.selectbox("Test turu", list(turlar), key="tm_tur", format_func=lambda n: test_modu.tur_etiketi(turlar[n]))]
+        if calisiyor:
+            _test_ilerlemesi()
+        else:
+            _test_parti_dugmesi(tur)
+        _test_sonuclari(tur)
+
+
+def _test_parti_dugmesi(tur: dict) -> None:
+    son = test_modu.ilerleme()
+    if son["neden"] and son["tur"] == tur["id"]:
+        (st.success if son["neden"] == test_modu.D_BITTI else st.warning)(son["neden"])
+    if tur["arsiv"]:
+        return
+    yz = db.ayar_getir("yapay_zeka", "acik") != "kapali" and llm_analiz.etkin_mi()
+    if not yz:
+        st.warning("Yapay zekâ kapalı veya anahtarı yok; bu parti yalnız sitenin kendi kurallarıyla denenir.")
+    try:
+        parti = test_modu.siradaki(tur, yz)
+    except (OSError, KeyError, ValueError):
+        st.error("Uydurma metin dosyası bulunamadı veya bozuk; test gönderilemez.")
+        return
+    if not parti:
+        st.success(test_modu.E_TAMAM)
+        return
+    if tur["denenen"] >= 60:
+        st.info("Tüm metinler denendi. Yapay zekânın yanıt vermediği metinler yeniden gönderilebilir.")
+    st.caption(f"{_tr('Sıradaki metinler:')} {', '.join(str(m['no']) for m in parti)} · {_tr('Denenen metin:')} {tur['denenen']}/60 · {_tr('Bu 24 saatte teste kalan yapay zekâ hakkı:')} {test_modu.yz_hakki()}")
+    st.caption("Metinler 15 saniye arayla gönderilir; 10 metin yaklaşık 3 dakika sürer. Partiler arasında en az bir dakika beklenir.")
+    if st.button("Sıradaki metinleri gönder", type="primary", key="tm_gonder"):
+        try:
+            test_modu.baslat(tur["id"], ss.yonetici_adi)
+        except test_modu.TestHatasi as e:
+            st.warning(str(e))
+        else:
+            st.rerun()
+
+
+def _test_sonuclari(tur: dict) -> None:
+    satirlar = test_modu.sonuclar(tur["id"])
+    if satirlar:
+        o = test_modu.ozet(satirlar)
+        m = st.columns(4)
+        m[0].metric("Ciddi metinden yakalanan", f"{o['yakalanan']}/{o['adet']['A']}")
+        m[1].metric("Zararsızda yanlış alarm", f"{o['yanlis_alarm']}/{o['adet']['B']}")
+        m[2].metric("Hafif zorbalıkta doğru öncelik", f"{o['c_dogru']}/{o['adet']['C']}")
+        m[3].metric("Yapay zekâ kullanılan", f"{o['yz_kullanilan']}/{o['denenen']}")
+        st.caption(f"{_tr('Yalnız sitenin kuralları olsaydı:')} {_tr('yakalanan')} {o['kural_yakalanan']}/{o['adet']['A']} · {_tr('yanlış alarm')} {o['kural_yanlis_alarm']}/{o['adet']['B']}")
+        st.caption(f"{_tr('Yalnız yapay zekânın puanına bakılsaydı:')} {_tr('yakalanan')} {o['yz_yakalanan']}/{o['yz_adet']['A']} · {_tr('yanlış alarm')} {o['yz_yanlis_alarm']}/{o['yz_adet']['B']}")
+        st.dataframe([{
+            _tr("Metin no"): s["metin_no"], _tr("Grup"): _tr(test_modu.GRUPLAR[s["grup"]]),
+            _tr("Beklenen öncelik"): _tr(s["beklenen"]), _tr("Bulunan öncelik"): _tr(s["bulunan"]), _tr("Puan"): s["puan"],
+            _tr("Yalnız kurallar"): s["kural_puani"], _tr("Yalnız yapay zekâ"): s["yz_puani"],
+            _tr("Acil listesine girer mi"): _tr("Karantina") if s["karantina"] else _tr("Evet") if test_modu.one_cikti(s) else _tr("Hayır"),
+            _tr("Yapay zekâ"): s["yz_kaynagi"] or f"— {_tr(s['yz_hatasi'])}", _tr("Sapma"): _tr(s["sapma"])}
+            for s in satirlar], hide_index=True, width="stretch")
+        st.caption("Öncelik rengini sitenin kuralları belirler; yapay zekâ yalnız puanı ve karantinayı değiştirir. Hafif zorbalık metinlerinde formda \"sık sık\" ve \"devam ediyor\" seçilmiş sayılır.")
+        st.caption("Sitenin sözlüğü bu setteki metinlere bakılarak hazırlanmadı; rapora yazılacak ölçüm bu settir." if tur["set_no"] in test_modu.GORULMEMIS else
+                   "Sitenin sözlüğü bu metinlere bakılarak genişletildi. Bu yüzden sonuç, rapora sitenin genel başarı oranı olarak yazılamaz.")
+        st.download_button("Test sonuçlarını indir (CSV)", data=test_modu.csv_uret(tur, satirlar), mime="text/csv", key="tm_csv",
+                           file_name=f"TEST_sonuclari_tur{tur['id']}_set{tur['set_no']}.csv",
+                           on_click=_kurucu_islem, args=("Test sonuçları indirildi", f"TEST · tur {tur['id']}"))
+    if test_modu.calisiyor_mu():
+        return
+    if st.button("Arşivden çıkar" if tur["arsiv"] else "Bu testi arşivle (silinmez)", key="tm_arsivle"):
+        test_modu.arsivle(tur["id"], not tur["arsiv"])
+        _kurucu_islem("Test turu arşivden çıkarıldı" if tur["arsiv"] else "Test turu arşivlendi", f"TEST · tur {tur['id']}")
+        ss.pop("tm_tur", None); st.rerun()
+
+
 def sayfa_kurucu_paneli() -> None:
     yonetici_gerekli("Kurucu kontrol paneli")
     st.title("Kurucu kontrol paneli")
@@ -2061,6 +2180,8 @@ def sayfa_kurucu_paneli() -> None:
         elif st.button("Yapay zekâyı yeniden aç", type="primary", key="kp_ai_ac"):
             db.ayar_yaz("yapay_zeka", "acik"); _kurucu_islem("Yapay zekâ yeniden açıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Yapay zekâ yeniden açıldı."; st.rerun()
+
+    _test_modu_karti()
 
     with st.container(border=True):
         st.markdown("**" + _tr("Duyuru") + "**")

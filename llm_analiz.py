@@ -271,30 +271,38 @@ def dogrula(d: dict | None, kaynak: str) -> LlmSonuc | None:
     return LlmSonuc(puan, ozet, spam, neden, kaynak)
 
 
+def deneme_durumu() -> dict:
+    """Test modu için ayrı durum sayacı; açık devre kesiciye uyar ama onu değiştirmez."""
+    return {"hata": 0, "engel_bitis": _durum["engel_bitis"], "son_hata": ""}
+
+
 def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "", devam_durumu: str = "",
-              acil_destek: str = "", cfg: dict | None = None) -> LlmSonuc | None:
+              acil_destek: str = "", cfg: dict | None = None, durum: dict | None = None) -> LlmSonuc | None:
     """LLM analizi; herhangi bir sorunda None (çağıran yerel kurallara döner). Asla istisna fırlatmaz.
-    cfg verilirse (arka plan iş parçacığı için) st.secrets'a tekrar bakılmaz."""
+    cfg verilirse (arka plan iş parçacığı için) st.secrets'a tekrar bakılmaz.
+    durum: yalnız Test modu verir (deneme_durumu()). Test çağrısının hatası devre kesiciyi, son hata yazısını ve model
+    tercihini değiştirmez; gerçek bildirimlerin analizi testten etkilenmez."""
+    gercek, durum = durum is None, _durum if durum is None else durum
     _yerel.kota = False
     cfg = cfg or yapilandirma()
     if not cfg or not (maskeli_metin or "").strip():
         return None
-    if time.time() < _durum["engel_bitis"]:
+    if time.time() < durum["engel_bitis"]:
         return None
     try:
         gonderilecek, adlar = isim_maskeleme.maskele(maskeli_metin)
     except Exception as e:      # ad listesi yoksa/bozuksa: adları açıkta göndermektense hiç gönderme
-        _durum["son_hata"] = f"İsim maskeleme çalışmadı, metin gönderilmedi ({type(e).__name__})."
+        durum["son_hata"] = f"İsim maskeleme çalışmadı, metin gönderilmedi ({type(e).__name__})."
         return None
     simdi = time.time()
     while _cagri_zamanlari and simdi - _cagri_zamanlari[0] > 3600:
         _cagri_zamanlari.popleft()
     if len(_cagri_zamanlari) >= SAATLIK_LIMIT:
-        _durum["son_hata"] = f"Saatlik yapay zekâ çağrı sınırına ulaşıldı ({SAATLIK_LIMIT}); yerel kurallar kullanıldı."
+        durum["son_hata"] = f"Saatlik yapay zekâ çağrı sınırına ulaşıldı ({SAATLIK_LIMIT}); yerel kurallar kullanıldı."
         return None
     _cagri_zamanlari.append(simdi)
     kullanici = _kullanici_metni(gonderilecek, olay_turu, tekrar_durumu, devam_durumu, acil_destek)
-    _durum["son_hata"] = ""
+    durum["son_hata"] = ""
     sonuc, kota_doldu = None, False
     modeller = model_zinciri(cfg)
     bitis = time.time() + TOPLAM_BUTCE_SN
@@ -305,28 +313,28 @@ def analiz_et(maskeli_metin: str, *, olay_turu: str = "", tekrar_durumu: str = "
             icerik = _gemini_cagri(cfg, model, kullanici) if cfg["saglayici"] == "gemini" else _groq_cagri(cfg, model, kullanici)
             sonuc = dogrula(_json_ayikla(icerik), f"{cfg['saglayici']}:{model}")
             if sonuc is None:
-                _durum["son_hata"] = f"{model}: yanıt beklenen JSON biçiminde değil: " + _temizle(icerik, cfg["api_anahtari"])[:80]
+                durum["son_hata"] = f"{model}: yanıt beklenen JSON biçiminde değil: " + _temizle(icerik, cfg["api_anahtari"])[:80]
                 continue
-            if not kota_doldu:      # kota geçicidir: yedek model kalıcı tercih yapılmaz
+            if gercek and not kota_doldu:      # kota geçicidir: yedek model kalıcı tercih yapılmaz
                 _tercih[cfg["saglayici"]] = model
             break
         except Exception as e:  # ağ, kota, anahtar, biçim: hiçbiri uygulamayı düşürmez
-            _durum["son_hata"] = _temizle(f"{model}: {type(e).__name__}: {e}", cfg["api_anahtari"])
+            durum["son_hata"] = _temizle(f"{model}: {type(e).__name__}: {e}", cfg["api_anahtari"])
             kota_doldu = kota_doldu or kota_hatasi_mi(str(e))
             if not _gecici_hata(e):   # anahtar/yetki hatasında diğer modelleri denemek anlamsız
                 break
     if sonuc is None:
         _yerel.kota = kota_doldu
-        if not _durum["son_hata"]:
-            _durum["son_hata"] = "Yanıt beklenen JSON biçiminde değil."
+        if not durum["son_hata"]:
+            durum["son_hata"] = "Yanıt beklenen JSON biçiminde değil."
         if not kota_doldu:          # kota dolması arıza değildir; db.ai_guncelle bekleyip yeniden dener
-            _durum["hata"] += 1
-        if _durum["hata"] >= _HATA_ESIGI:
-            _durum["engel_bitis"] = time.time() + _BEKLEME_SN
-            _durum["hata"] = 0
+            durum["hata"] += 1
+        if durum["hata"] >= _HATA_ESIGI:
+            durum["engel_bitis"] = time.time() + _BEKLEME_SN
+            durum["hata"] = 0
         return None
-    _durum["hata"] = 0
-    _durum["son_hata"] = ""
+    durum["hata"] = 0
+    durum["son_hata"] = ""
     sonuc.ozet = isim_maskeleme.geri_koy(sonuc.ozet, adlar)
     sonuc.spam_nedeni = isim_maskeleme.geri_koy(sonuc.spam_nedeni, adlar)
     return sonuc

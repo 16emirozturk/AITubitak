@@ -1,4 +1,4 @@
-# Güvenli Okul — Bildirim ve Takip Platformu (v3.31.0)
+# Güvenli Okul — Bildirim ve Takip Platformu (v3.32.0)
 
 Okullarda akran zorbalığı bildirimlerini toplamak, **insan incelemesi** için önceliklendirmek ve süreci
 izlenebilir kılmak için hazırlanmış bir Streamlit prototipidir. Karar veren bir sistem **değildir**.
@@ -55,6 +55,7 @@ Geliştirici testleri için `py -m pip install -r requirements-dev.txt` ve `pyte
 | `stil.py` | CSS (harici yazı tipi/CDN yok) |
 | `ek_sayfalar.py` | Destek rehberi, trend/ortam analizi, gizlilik ve KVKK paneli |
 | `i18n.py` | 7 dil için merkezi çeviri altyapısı, temel arayüz sözlüğü, tarih-saat biçimi ve RTL yön bilgisi |
+| `test_modu.py` | v3.32 Kurucu'nun Test modu: uydurma metinleri gerçek analizden geçirir, sonuçları ayrı tabloda tutar |
 | `testler/` | Birim testleri |
 
 ## v1 → v2: düzeltilen hatalar

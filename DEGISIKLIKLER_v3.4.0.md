@@ -287,3 +287,16 @@ Yönlendirme basamağında son kararı yetkili verir.
 - **Yetki:** kararı Kurucu ve öğrenci görmez.
 - **Veritabanı:** `bildirimler` tablosuna 5 sütun eklenir, şema numarası 6 kalır. v3.30.4 koduyla denendi: aynı veritabanını ve yeni yedeği açar.
 - Çeviriler: i18n_v331.py (7 dil). Test: testler/test_v331_yetkili_karari.py.
+
+## v3.32.0
+Kurucu panelinde Test modu: 60 uydurma metin, 10'ar 10'ar gerçek analizden (yapay zekâ dahil) geçirilir.
+- **Kapalıyken** panelde yalnız "Test modunu aç" düğmesi görünür; sitenin geri kalanı v3.31.0 ile aynıdır.
+- **Ayrı kayıt:** sonuçlar `bildirimler` tablosuna hiç yazılmaz; `test_turlari` ve `test_sonuclari` tablolarında TEST işaretiyle durur. Listelerde, istatistikte, CSV/PDF'te, e-posta uyarısında, acil şeridinde ve yetkili kararında yoktur.
+- **Denenmeyen:** form gönderme, kayıt yazma ve e-posta adımları test modunda çalışmaz; yalnız analiz (öncelik, puan, karantina) denenir.
+- **Metinler:** Set 3 (sözlük bu sete bakılarak değiştirilmedi, rapor için), Set 2 ve Set 1. Sözlük değişmedi.
+- **Yavaş gönderim:** 15 saniyede bir metin, partiler arasında en az 60 saniye, 24 saatte en çok 60 metin. Son 5 dakikada gerçek bildirim geldiyse test başlamaz, sürüyorsa durur.
+- **Hata:** yapay zekâ yanıt vermezse parti durur, yazılanlar kalır, yanıtsız metinler sonra yeniden denenir. Test hataları gerçek bildirimlerin analizini etkilemez (`llm_analiz.analiz_et(durum=...)`).
+- **Silme yok:** test turu yalnız arşivlenir. Her işlem yönetim günlüğüne yazılır.
+- **Veritabanı:** iki tablo Test modu ilk açılınca oluşur, şema numarası 6 kalır. v3.31.0 koduyla denendi: aynı veritabanını ve yeni yedeği açar.
+- Gerçek Groq servisiyle denenmedi (testlerde ağ sahtedir).
+- Çeviriler: i18n_v332.py (7 dil). Test: testler/test_v332_test_modu.py.
