@@ -30,3 +30,10 @@ Kural sürümleri: `risk-1.3`, `oncelik-1.1`, algılayıcı `2.4`. Veritabanı �
 - 7 ve üzeri puanlı hafif zorbalık metinleri Sarı yerine Turuncu görünür (1. sette 3, 2. sette 1, 3. sette 1 metin).
 - Birden çok yüksek riskli söz geçen metin 7 yerine 8 puan alabilir; 8 puan kırmızı şeridi ve acil e-postayı da başlatır.
 - Eski kayıtların puanı yeniden hesaplanmaz; yalnız rengi kayıtlı puana göre en az Turuncu görünür.
+
+## Testler
+1052 test geçti (88'i yeni). İstenen davranış değişikliği nedeniyle güncellenen 8 eski test:
+- `test_v3303…hafif_zorbalik…[43, 44, 47, 55]` ve `test_v3304…hafif_zorbalik…[48]`: bu metinler 7+ puan aldığı için beklenen renk Sarı yerine Turuncu (madde 3).
+- `test_ucuncu_set_degismedi`: set 3 artık `GORULMEMIS` içinde değil (madde 5).
+- `test_groqsuz_ucuncu_set…`: öne çıkan ciddi 2 → 7, yanlış alarm 2 → 0 (madde 1, 4, 5).
+- `test_ekran_bastan_sona`: set 3 için "rapora yazılacak ölçüm" yerine "başarı oranı olarak yazılamaz" uyarısı beklenir (madde 5).

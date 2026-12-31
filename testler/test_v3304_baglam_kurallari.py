@@ -53,7 +53,8 @@ def test_zararsiz_metin_alarm_vermez(temiz_veritabani, r):
 @pytest.mark.parametrize("r", [r for r in SET if r["grup"] == "C"], ids=lambda r: r["no"])
 def test_hafif_zorbalik_abartilmaz(temiz_veritabani, r):
     k = _kaydet(r["metin"], tekrar_durumu="Sık sık / sürekli oluyor", devam_durumu="Evet")
-    assert onc.etkin_oncelik(k) == "Sarı" and not k["spam_durumu"]
+    beklenen = "Turuncu" if r["no"] == "48" else "Sarı"      # v3.33: 48. metin 7 puan alıyor, bu yüzden en az Turuncu
+    assert onc.etkin_oncelik(k) == beklenen and (k["risk_puani"] >= 7) == (beklenen == "Turuncu") and not k["spam_durumu"]
 
 
 @pytest.mark.parametrize("metin", ["babamın tüfeği var avcılık yapıyor", "bir daha elim kayarsa düşerim diye tuttum",

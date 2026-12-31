@@ -105,10 +105,11 @@ def test_metinler_eksiksiz(set_no):
 
 
 def test_ucuncu_set_degismedi():
-    """Rapora yazılacak ölçüm bu setle yapılır; dosya ilk ölçümde kullanılan dosyanın aynısı olmalı."""
+    """Rapordaki ölçüm (v3.31.0, v3.32.1) bu setle yapıldı; dosya o ölçümde kullanılan dosyanın aynısı olmalı.
+    v3.33'te sözlüğe benzer sözler eklendiği için set artık görülmemiş veri değildir."""
     veri = (KOK / "testler" / "veri" / tm.SETLER[3]).read_bytes()
     assert hashlib.sha256(veri).hexdigest() == "4f08b1a20d0a74c672b744e741f78f9da5928934beff0dc3a707bf58d61c0721"
-    assert next(iter(tm.SETLER)) == 3 and tm.GORULMEMIS == {3}
+    assert next(iter(tm.SETLER)) == 3 and tm.GORULMEMIS == set()
 
 
 # ------------------------------------------------------------------ gerçek analiz hattıyla aynı sonuç
@@ -137,15 +138,16 @@ def test_gercek_bildirimle_ayni_sonuc(temiz_veritabani, groq, monkeypatch, arka_
         assert (no in acil) == tm.one_cikti(s)
 
 
-def test_groqsuz_ucuncu_set_ilk_olcumle_ayni(temiz_veritabani, monkeypatch):
-    """Kayıtlı ilk ölçüm (Groq kapalı): ciddi 2/20, yanlış alarm 2/20. Sözlük bu sete bakılarak değiştirilirse bu test kırılır."""
+def test_groqsuz_ucuncu_set_olcumu(temiz_veritabani, monkeypatch):
+    """Groq kapalı. v3.32.1'deki kayıtlı ilk ölçüm 2/20 ciddi, 2/20 yanlış alarmdı (rapordaki değer odur).
+    v3.33 sözlüğü bu sete de bakılarak genişletildi: 7/20 ve 0/20 yalnız değişiklik takibidir, başarı oranı DEĞİLDİR."""
     monkeypatch.setattr(llm_analiz, "yapilandirma", lambda: None)
     tur = _ac_ve_tur(3)
     for _ in range(6):
         assert _parti(tur) == 10
     o = tm.ozet(tm.sonuclar(tur))
-    assert (o["denenen"], o["yakalanan"], o["yanlis_alarm"], o["yz_kullanilan"]) == (60, 2, 2, 0)
-    assert (o["kural_yakalanan"], o["kural_yanlis_alarm"]) == (2, 2)
+    assert (o["denenen"], o["yakalanan"], o["yanlis_alarm"], o["yz_kullanilan"]) == (60, 7, 0, 0)
+    assert (o["kural_yakalanan"], o["kural_yanlis_alarm"]) == (7, 0)
     with pytest.raises(tm.TestHatasi, match="hepsi denendi"):
         tm.baslat(tur, "kurucu_test")
 
@@ -440,7 +442,8 @@ def test_ekran_bastan_sona(temiz_veritabani, groq, monkeypatch):
     _bekle()
     at.run()
     assert not at.exception and "Parti tamamlandı." in _metin(at) and "Sıradaki metinler: 11, 12" in _metin(at)
-    assert "rapora yazılacak ölçüm bu settir" in _metin(at)
+    assert "rapora yazılacak ölçüm bu settir" not in _metin(at)      # v3.33: set 3 artık görülmemiş veri değil
+    assert "rapora sitenin genel başarı oranı olarak yazılamaz" in _metin(at)
     tablo = next(d.value for d in at.dataframe if "Sapma" in d.value.columns)
     assert len(tablo) == 10 and set(tablo["Yapay zekâ"]) == {"groq:openai/gpt-oss-120b"}
     assert "Metin" not in tablo.columns and not any(m["metin"][:20] in tablo.to_string() for m in tm.metinler(3))
