@@ -1,4 +1,4 @@
-# Güvenli Okul — Bildirim ve Takip Platformu (v3.32.1)
+# Güvenli Okul — Bildirim ve Takip Platformu (v3.33.0)
 
 Okullarda akran zorbalığı bildirimlerini toplamak, **insan incelemesi** için önceliklendirmek ve süreci
 izlenebilir kılmak için hazırlanmış bir Streamlit prototipidir. Karar veren bir sistem **değildir**.
@@ -244,3 +244,7 @@ Kırmızı öncelikli veya risk puanı 8 ve üzeri bir bildirim gelince Secrets'
 bildirimin içeriği yazılmaz. Secrets'ta `[eposta]` bölümü yoksa özellik kapalıdır (örnek: `.streamlit/secrets.toml.example`).
 Aynı bildirim için bir kez gider; yeni acil bildirimlerin uyarıları en az 3 dakika arayla gönderilir (saatte 5 e-postadan sonra 10 dakika). Kod: `eposta_uyari.py`.
 v3.30.1: karantinaya düşen ama "acil destek" veya "devam ediyor" işaretli bildirimler için başlığında "Spam şüphesi" yazan toplu bir e-posta gider (saatte en çok bir).
+
+## v3.33.0 — Risk önceliklendirmesi düzeltmesi
+"Beni dövdüler", "tehdit alıyorum" gibi sözler artık tek başına öne çıkar (7 puan); 7 ve üzeri puanlı bildirim en az Turuncu görünür;
+mutfaktaki bıçak 9 puan almaz. Ayrıntı ve bilinen sınırlar: `DEGISIKLIKLER_v3.33.0.md`. Test modundaki 3. set artık "görülmemiş veri" değildir.

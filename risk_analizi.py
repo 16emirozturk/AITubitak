@@ -17,12 +17,12 @@ from dataclasses import dataclass, field
 
 import hakaret_tespiti as ht
 
-KURAL_SURUMU = "risk-1.2"
+KURAL_SURUMU = "risk-1.3"
 
 SPAM_NEDENI_YETKILI = "Yetkili tarafından karantinaya alındı."
 
 # (ifade, puan). Eşleştirme hakaret_tespiti ile aynı katlama (ı→i, ş→s ...) üzerinden yapılır.
-_KRITIK = ("intihar", "kendimi old", "kendime zarar", "yasamak istemiyorum", "olmek istiyorum", "bicak", "silah",
+_KRITIK = ("intihar", "kendimi old", "kendime zarar", "yasamak istemiyorum", "olmek istiyorum", "bicak", "bicag", "silah",
            "bomba", "kendini old", "bilegini kes")
 _YUKSEK = ("tehdit", "doverim", "dovecek", "doveceg", "dovdu", "dovuyor", "dovmus", "doverler", "dovulu", "dovuldu", "dayak",
            "bogazimi sik", "harac", "taciz", "paramizi ald", "parami aliyor", "parami aldilar", "oldurece", "oldurur", "santaj", "ifsa", "rezil",
@@ -38,6 +38,48 @@ _SPAM_KELIMELER = re.compile(
     r"ahah+|hehe+|kkk+|spam\w*)\b", re.I)
 _SADECE_ANLAMSIZ = re.compile(r"^[\W\d_]*$")
 _DIKEY_KLAVYE = ("asdf", "qwer", "zxcv", "sdfg", "dfgh", "wert", "hjkl", "poiu")
+
+# ---- Zararsız bağlam (v3.33). Yalnız bu sözler için ve yalnız aşağıdaki kalıba birebir uyan cümlede geçerlidir.
+# Metinde başka bir risk sözü, kişi/şiddet izi ya da ciddi form cevabı varsa kural ÇALIŞMAZ ve yüksek puan korunur.
+_BAGLAMA_BAKILAN = ("bicak", "bicag", "korkuyorum", "zorla", "rezil")
+_EK = r"(?:l[ae]r)?(?:[iu]?m(?:[iu]z)?)?(?:n?[iu]|y[iu]|s[iu]n[iu]|s[iu])?(?![a-z])"
+_YIYECEK = (r"(?:pasta|turta|kek|kurabiye|ekme[kg]|elma|armut|karpuz|kavun|portakal|limon|meyve|sebze|domates|salatali[kg]|"
+            r"peynir|sogan|patates|havuc|pizza|bore[kg]|tost|sandvic|simit)" + _EK)
+_KESME = (r"(?:(?:kes|soy|bol)(?:[dt][iu]\w{0,4}|[iu]yor\w{0,4}|erken|m[ae]k|m[iu]s\w{0,4}|[iu]p)|"
+          r"(?:dogra|dilimle)(?:d[iu]\w{0,4}|rken|m[ae]k|m[iu]s\w{0,4}|y[iu]p)|dogruyor\w{0,4}|dilimliyor\w{0,4})(?![a-z])")
+_DOLGU = (r"(?:(?:ben|biz|annem|babam|birlikte|beraber|sonra|once|hep|buyuk|kucuk|plastik|ikiye|dilim|guzelce|"
+          r"mutfakta|sofrada|ogretmenim|ogretmenimiz|hocamiz|arkadasim|kardesim) ){0,2}")
+_AILE = r"(?:annem|babam|annemler|ailem|anneannem|babaannem)"
+_ODEV_YEMEK = r"(?:odev|ders|kitap|test|yemek|sebze|ispanak|corba|sut)(?:l[ae]r)?(?:[iu]m)?[iu]?"
+_YAPTIRDI = r"(?:yaptir|calistir|okut|yedir|icir)(?:d[iu]|t[iu]|[iu]yor)(?:l[ae]r)?(?![a-z])"
+_SEY = r"(?:film|dizi|oyun|mac|hava|yemek|gun|kitap|sarki|bolum|sezon|konser)"
+_ZARARSIZ = re.compile(r"(?<![a-z0-9])(?:" + "|".join((
+    # bıçak: yiyecek kesme, sofra takımı, yemekhanedeki kör bıçak
+    _YIYECEK + " " + _DOLGU + r"bicak(?:la|larla) " + _DOLGU + _KESME,
+    r"bicak(?:la|larla) " + _DOLGU + _YIYECEK + " " + _DOLGU + _KESME,
+    r"catal(?:lar)?(?: kasik(?:lar)?)?(?: ve)? bicak(?:lar)?(?![a-z])",
+    r"(?:yemekhane|mutfak|kantin)(?:de|te|ta|da)?(?:ki)? bicak(?:lar)? (?:cok )?(?:kor|kesmiyor|kirli)(?![a-z])",
+    # korkuyorum: sınav, karanlık, yükseklik, hayvan...
+    r"(?:sinav|yazili|sozlu|matematik|karne|karanlik|yukseklik|asansor|ucak|igne|disci|orumcek|bocek|kopek|kedi|yilan|deprem|"
+    r"simsek|palyaco|film)(?:l[ae]r)?(?:[iu]m)?(?:[iu]n)?[dt][ae]n (?:(?:cok|biraz|hep|hala|asiri|gercekten|cidden|da|de|bile) ){0,2}korkuyorum(?![a-z])",
+    # zorla: ailenin ödev/yemek ısrarı, "zorla uyandım", "zorlaştı"
+    _AILE + r" (?:(?:bana|beni|bize|bizi|yine|hep|dun|bugun) ){0,2}(?:zorla " + _ODEV_YEMEK + "|" + _ODEV_YEMEK + " zorla) " + _YAPTIRDI,
+    r"zorla (?:uyandim|kalktim|bitirdim|yetistim|yetistirdim)(?![a-z])",
+    r"zorlas(?:ti|iyor|maya|acak|mis)[a-z]{0,4}(?![a-z])",
+    # rezil: film, maç, hava, yemek...
+    r"rezil (?:bir |bi )?" + _SEY + r"(?:l[ae]r)?(?:d[iu]|m[iu]s)?(?![a-z])",
+    _SEY + r"(?:l[ae]r)?[iu]? (?:cok |resmen |tam )?rezil(?:di|mis)?(?![a-z])(?! (?:ol|ed|et))",
+)) + ")")
+# Zararsız kalıp çıkarıldıktan sonra kalan metinde bunlardan biri varsa bağlam belirsizdir: yüksek puan kalır.
+_KISI_VEYA_SIDDET = re.compile(
+    r"(?<![a-z0-9])(?:(?:beni|bana|benden|bizi|bize|bizden|seni|sana|sizi|size|onu|ona|onlar\w*|biri|birini|birine|birisi\w*|birileri\w*|herkes\w*|"
+    r"kan|kanli|gibi|diye|dedi|cep|cebin\w*|cebim\w*|el|eli|elim|elin|elimi|elini|elime|eline|elinde|elimde|yuzum\w*|yuzun\w*|belinde)(?![a-z])|"
+    r"kendi|cocu[kg]|abi(?:si|ler|m)|ust sinif|arkadasim[ia](?![a-z])|kolu|bile[gk]|bogaz|parma[kg]|bacag|karn[iu]|sirtim|sirtin|"
+    r"tehdit|sapla|salla|dogrult|dayad|dayiyor|saldir|yarala|batir|vur|kana[dm]|kaniyor|kork|goster|cikar|cek[tim]|tasi[ydm]|getir|gotur|"
+    r"sakla|gizl|canta|kavga|dov|doge[rc]|oldur|zarar|intikam|saka|ustum|uzerim|pesim|kovala|cal(?:d|iyor|mis|ip)|kayb|kayip|bagir|kiz(?:di|iyor|ar|aca)|"
+    r"diyor|soylu|soyled|yazmis|kilit|\w+(?:yorlar|d[iu]l[ae]r|t[iu]l[ae]r|m[iu]sl[ae]r|[ae]c[ae]kl[ae]r))")
+_AILE_IZI = re.compile(r"(?<![a-z0-9])(?:anne|baba|aile|abla|amca|dayi(?![a-z])|hoca|ogretmen)")
+NEDEN_ZARARSIZ = "Zararsız görünen bağlam"
 
 _YUKSEK_TURLER = ("Tehdit", "Fiziksel zorbalık şüphesi")
 
@@ -79,6 +121,19 @@ def _say(okunuslar, ifadeler) -> list[str]:
     """İfade kelime başında geçiyorsa eşleşir (ek alabilir): 'alay' ≠ 'kalay'.
     okunuslar: metnin kendisi ve gizleme çözülmüş hâlleri (b.ı.ç.a.k → bicak)."""
     return [i for i in ifadeler if any(re.search(r"(?<![a-z0-9])" + re.escape(i), o) for o in okunuslar)]
+
+
+def _zararsiz_baglam(okunuslar, bakilan: list[str]) -> bool:
+    """Bağlama bakılan sözlerin HEPSİ zararsız kalıpta geçiyor ve geriye şüpheli bir iz kalmıyorsa True."""
+    if not bakilan:
+        return False
+    for okunus in map(ht._baglam_metni, okunuslar):       # gizli yazım çözülmüş okunuşta da zararsız olmalı
+        kalan = _ZARARSIZ.sub(" | ", okunus)
+        if kalan == okunus or _say((kalan,), bakilan) or len(_say((okunus,), bakilan)) != len(bakilan):
+            return False
+        if _KISI_VEYA_SIDDET.search(kalan) or (set(bakilan) - {"bicak", "bicag"} and _AILE_IZI.search(kalan)):
+            return False
+    return True
 
 
 def ilk_cumleler(metin: str, maks_karakter: int = 180) -> str:
@@ -146,11 +201,18 @@ def analiz_et(metin: str, *, olay_turu: str = "", tekrar_durumu: str = "", devam
 
     okunuslar = (katli, *ht.gizlemeyi_coz(katli))
     kritik, yuksek, orta = _say(okunuslar, _KRITIK), _say(okunuslar, _YUKSEK), _say(okunuslar, _ORTA)
-    if kritik:
+    zararsiz = (not orta and not ht_analiz.sinyal_var and set(kritik + yuksek) <= set(_BAGLAMA_BAKILAN)
+                and olay_turu not in _YUKSEK_TURLER and "Evet" not in (devam_durumu, acil_destek)
+                and _zararsiz_baglam(okunuslar, kritik + yuksek))
+    if zararsiz:
+        # "bıçak" yine de dikkate değer (3); öbür sözler v3.32'deki tabanında (6) kalır, 7'ye çıkmaz.
+        puan = max(puan, 6 + min(len(yuksek) - 1, 2) * 0.5 if yuksek else 3)
+        r.nedenler.append(f"{NEDEN_ZARARSIZ}: " + ", ".join((kritik + yuksek)[:3]))
+    elif kritik:
         puan = max(puan, 9)
         r.nedenler.append("Kritik anahtar kelime: " + ", ".join(kritik[:3]))
-    if yuksek:
-        puan = max(puan, 6) + min(len(yuksek) - 1, 2) * 0.5
+    if yuksek and not zararsiz:
+        puan = max(puan, 7) + min(len(yuksek) - 1, 2) * 0.5
         r.nedenler.append("Yüksek riskli anahtar kelime: " + ", ".join(yuksek[:3]))
     if orta:
         puan = max(puan, 3) + min(len(orta) - 1, 3) * 0.5

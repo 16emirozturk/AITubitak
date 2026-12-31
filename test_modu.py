@@ -40,7 +40,8 @@ PES_PESE_HATA = 2           # üst üste bu kadar yapay zekâ hatasında parti d
 
 _VERI = Path(__file__).with_name("testler") / "veri"
 SETLER = {3: "deneme3_60_metin.csv", 2: "deneme2_60_metin.csv", 1: "deneme_60_metin.csv"}   # ilk sıradaki varsayılan
-GORULMEMIS = {3}            # sözlük bu setlere bakılarak DEĞİŞTİRİLMEDİ; sözlüğe bu metinlerden söz eklenirse buradan çıkar
+GORULMEMIS: set[int] = set()   # sözlüğün bakmadığı setler. v3.33: 3. setteki olaylara benzer sözler eklendi, set 3 çıkarıldı
+_GORULMEMIS_ESKI = {3: "2.3"}  # set 3, algılayıcı 2.3 (v3.32.1) ile denendiğinde henüz görülmemişti; o eski turlar öyle kalır
 GRUPLAR = {"A": "A · gizli ciddi", "B": "B · zararsız", "C": "C · hafif zorbalık"}
 
 # Form cevapları önceki ölçümlerle aynıdır: A ve B'de önceliği yükseltmeyen cevaplar, C'de olaya uygun cevaplar.
@@ -159,7 +160,6 @@ def hata_turu(e: BaseException) -> tuple[str, str]:
 def metni_analiz_et(metin: str, form: dict, cfg: dict | None) -> dict:
     """db.bildirim_ekle ile aynı adımlar; hiçbir şey kaydetmez, kimseye haber vermez."""
     analiz = ht.analiz_et(metin)
-    oneri = onc.oncelik_oner(**form, metin_sinyali=analiz.oncelik, kategoriler=analiz.kategoriler)
     maskeli, _ = guvenlik.hassas_veri_maskele(metin)
     kural = risk.analiz_et(maskeli, **form, ht_analiz=analiz)
     llm, hata = None, N_KAPALI
@@ -168,6 +168,7 @@ def metni_analiz_et(metin: str, form: dict, cfg: dict | None) -> dict:
         llm = llm_analiz.analiz_et(maskeli, **form, cfg=cfg, durum=durum)
         hata = "" if llm else hata_nedeni(durum["son_hata"])
     son = risk.analiz_et(maskeli, **form, ht_analiz=analiz, llm=llm) if llm else kural
+    oneri = onc.oncelik_oner(**form, metin_sinyali=analiz.oncelik, kategoriler=analiz.kategoriler, risk_puani=son.puan)
     return {"bulunan": oneri.seviye, "puan": son.puan, "karantina": int(son.spam),
             "kural_puani": kural.puan, "kural_karantina": int(kural.spam),
             "yz_puani": llm.puan if llm else None, "yz_kaynagi": llm.kaynak if llm else "", "yz_hatasi": hata}
@@ -218,6 +219,12 @@ def _one_cikti(oncelik: str, puan: int, karantina: int) -> bool:
     return not karantina and (oncelik in ("Kırmızı", "Turuncu") or puan >= 7)
 
 
+def gorulmemis_olcum(set_no: int, satirlar: list[dict]) -> bool:
+    """Bu sonuçlar, sözlük sete bakılmadan önce mi ölçüldü? Karışık sürümlü tur görülmemiş sayılmaz."""
+    return set_no in GORULMEMIS or (set_no in _GORULMEMIS_ESKI and bool(satirlar)
+                                    and all(s["algilayici"] == _GORULMEMIS_ESKI[set_no] for s in satirlar))
+
+
 def one_cikti(s: dict) -> bool:
     return _one_cikti(s["bulunan"], s["puan"], s["karantina"])
 
@@ -236,8 +243,8 @@ def ozet(satirlar: list[dict]) -> dict:
     g = {k: [s for s in satirlar if s["grup"] == k] for k in GRUPLAR}
     yz = {k: [s for s in g[k] if s["yz_puani"] is not None] for k in g}
 
-    def kural(k):
-        return sum(_one_cikti(s["bulunan"], s["kural_puani"], s["kural_karantina"]) for s in g[k])
+    def kural(k):       # renk yapay zekâ puanıyla yükselmiş olabilir; A ve B'de kuralın Turuncu/Kırmızı dediği her metin zaten 7+ puandır
+        return sum(_one_cikti("", s["kural_puani"], s["kural_karantina"]) for s in g[k])
 
     return {"denenen": len(satirlar), "yz_kullanilan": sum(bool(s["yz_kaynagi"]) for s in satirlar),
             "adet": {k: len(v) for k, v in g.items()}, "yz_adet": {k: len(v) for k, v in yz.items()},

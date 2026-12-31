@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-KURAL_SURUMU = "oncelik-1.0"
+KURAL_SURUMU = "oncelik-1.1"
+RISK_ESIGI = 7      # v3.33: son risk puanı bu değere ulaşınca renk en az Turuncu olur (öne çıkma eşiğiyle aynı)
 
 # Düşükten yükseğe. Yeşil bilerek kullanılmaz (yalnız süreç tamamlandı göstergesidir).
 SEVIYELER = ("Mavi", "Sarı", "Turuncu", "Kırmızı")
@@ -49,13 +50,14 @@ G_TEKRAR = "Sözel, sosyal veya dijital zorbalık tekrarlanıyor."
 G_DEVAM = "Olayın hâlâ devam ettiği belirtildi."
 G_SINYAL_YUKSEK = "Metin sinyali yüksek; yetkili incelemesi gerekir."
 G_SINYAL_ORTA = "Metin sinyali orta düzeyde."
+G_RISK_PUANI = "Risk puanı 7 veya üzerinde olduğu için öncelik en az Turuncu yapıldı."
 G_EKSIK = "Bilgi eksik veya belirsiz; düşük risk varsayılmadı, insan incelemesi önerilir."
 G_CELISKI = "Verilen bilgiler birbiriyle çelişiyor; insan incelemesi önerilir."
 G_ESKI_KAYIT = "Eski kayıt: devam durumu ve acil destek bilgisi toplanmamış."
 G_STANDART = "Belirgin risk göstergesi yok; standart inceleme ve destek önerilir. Bu, bildirimin önemsiz olduğu anlamına gelmez."
 
 GEREKCELER = (G_ACIL_DESTEK, G_ACIL_SINYAL, G_DEVAM_TEHDIT, G_FIZIKSEL_TEKRAR, G_FIZIKSEL_DEVAM, G_FIZIKSEL_TEK,
-              G_TEHDIT, G_DIJITAL_CIDDI, G_TEKRAR, G_DEVAM, G_SINYAL_YUKSEK, G_SINYAL_ORTA, G_EKSIK, G_CELISKI,
+              G_TEHDIT, G_DIJITAL_CIDDI, G_TEKRAR, G_DEVAM, G_SINYAL_YUKSEK, G_SINYAL_ORTA, G_RISK_PUANI, G_EKSIK, G_CELISKI,
               G_ESKI_KAYIT, G_STANDART)
 
 
@@ -83,8 +85,10 @@ def _kat_kumesi(kategoriler) -> set[str]:
 
 
 def oncelik_oner(*, olay_turu: str, tekrar_durumu: str = "", devam_durumu: str = "", acil_destek: str = "",
-                 metin_sinyali: str = "Sinyal yok", kategoriler=()) -> Oneri:
-    """Kural tabanlı öncelik önerisi ve gerekçeleri. Karar değil, insan değerlendirmesine destektir."""
+                 metin_sinyali: str = "Sinyal yok", kategoriler=(), risk_puani: int = 0) -> Oneri:
+    """Kural tabanlı öncelik önerisi ve gerekçeleri. Karar değil, insan değerlendirmesine destektir.
+
+    risk_puani: kaydın SON risk puanı (yapay zekâ kullanıldıysa birleşik puan). Rengi yalnız yükseltir."""
     o = Oneri()
     grup = TUR_GRUBU.get(olay_turu, "diger")
     kat = _kat_kumesi(kategoriler)
@@ -132,17 +136,25 @@ def oncelik_oner(*, olay_turu: str, tekrar_durumu: str = "", devam_durumu: str =
     if devam and tekrar_durumu == "Bir kez oldu" and acil_destek != "Evet":
         o.yukselt("Sarı", G_CELISKI)
 
+    # --- Renk ile risk puanı uyuşsun (v3.33): 7 ve üzeri puan Mavi veya Sarı görünmez
+    if risk_puani >= RISK_ESIGI and SEVIYE_SIRASI[o.seviye] < SEVIYE_SIRASI["Turuncu"]:
+        o.yukselt("Turuncu", G_RISK_PUANI)
+
     if not o.gerekceler:
         o.gerekceler.append(G_STANDART)
     return o
 
 
 def kayit_icin_oneri(k: dict) -> Oneri:
-    """Veritabanı satırından öneri üretir (eski kayıtlar için ekranda hesaplanır, DB'ye yazılmaz)."""
+    """Veritabanı satırından öneri üretir (eski kayıtlar için ekranda hesaplanır, DB'ye yazılmaz).
+
+    Renk kayıtlı risk puanından her seferinde yeniden hesaplanır: yapay zekâ puanı sonradan yükseltse de uyuşur."""
+    import risk_analizi as risk     # yerel içe aktarma: modüller arası döngüyü önler
     return oncelik_oner(
         olay_turu=k.get("olay_turu", ""), tekrar_durumu=k.get("tekrar_durumu", ""),
         devam_durumu=k.get("devam_durumu", "") or "", acil_destek=k.get("acil_destek", "") or "",
         metin_sinyali=k.get("oncelik", "Sinyal yok") or "Sinyal yok", kategoriler=k.get("kategoriler", ""),
+        risk_puani=risk.kayit_risk(k),
     )
 
 

@@ -177,13 +177,6 @@ METINLER = {
     "Kısa süreli bekleme (önceki hatalar)": ("Short pause (earlier errors)", "Kurze Pause (frühere Fehler)", "Courte pause (erreurs précédentes)",
                                               "Pausa breve (errores anteriores)", "توقف قصير (أخطاء سابقة)", "Qısa fasilə (əvvəlki xətalar)"),
     "Servis hatası": ("Service error", "Dienstfehler", "Erreur du service", "Error del servicio", "خطأ في الخدمة", "Xidmət xətası"),
-    "Öncelik rengini sitenin kuralları belirler; yapay zekâ yalnız puanı ve karantinayı değiştirir. Hafif zorbalık metinlerinde formda \"sık sık\" ve \"devam ediyor\" seçilmiş sayılır.": (
-        "The site's rules set the priority colour; the AI only changes the score and quarantine. For mild bullying texts, \"often\" and \"still going on\" are treated as selected on the form.",
-        "Die Prioritätsfarbe bestimmen die Regeln der Seite; die KI ändert nur Punktzahl und Quarantäne. Bei leichtem Mobbing gelten im Formular \"häufig\" und \"dauert an\" als ausgewählt.",
-        "La couleur de priorité est fixée par les règles du site ; l'IA ne modifie que le score et la quarantaine. Pour le harcèlement léger, « souvent » et « toujours en cours » sont considérés comme cochés.",
-        "El color de prioridad lo fijan las reglas del sitio; la IA solo cambia la puntuación y la cuarentena. En los textos de acoso leve se consideran marcados \"a menudo\" y \"sigue ocurriendo\".",
-        "تحدد قواعد الموقع لون الأولوية؛ ولا يغيّر الذكاء الاصطناعي سوى الدرجة والحجر. في نصوص التنمر الخفيف يُعتبر أن \"غالبًا\" و\"ما زال مستمرًا\" محددان في النموذج.",
-        "Prioritet rəngini saytın qaydaları müəyyən edir; süni intellekt yalnız balı və karantini dəyişir. Yüngül zorakılıq mətnlərində formada \"tez-tez\" və \"davam edir\" seçilmiş sayılır."),
     "Sitenin sözlüğü bu setteki metinlere bakılarak hazırlanmadı; rapora yazılacak ölçüm bu settir.": (
         "The site's dictionary was not written by looking at the texts in this set; this is the set to use in the project report.",
         "Das Wörterbuch der Seite wurde nicht anhand der Texte dieses Satzes erstellt; dieser Satz ist für den Projektbericht bestimmt.",

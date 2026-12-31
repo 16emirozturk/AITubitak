@@ -3351,3 +3351,11 @@ for _k, _ceviri in _V332.items():
     for _language, _v in zip(_V332_DIL, _ceviri, strict=True):
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
 EXACT_ONLY.update(_V332)
+
+
+# v3.33: risk puanı ile rengin uyuşması ve zararsız bağlam nedeni.
+from i18n_v333 import DILLER as _V333_DIL, METINLER as _V333
+for _k, _ceviri in _V333.items():
+    for _language, _v in zip(_V333_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+EXACT_ONLY.update(_V333)

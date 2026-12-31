@@ -107,7 +107,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.32.1"
+APP_SURUMU = "3.33.0"
 ss = st.session_state
 
 
@@ -2066,8 +2066,8 @@ def _test_sonuclari(tur: dict) -> None:
             _tr("Acil listesine girer mi"): _tr("Karantina") if s["karantina"] else _tr("Evet") if test_modu.one_cikti(s) else _tr("Hayır"),
             _tr("Yapay zekâ"): s["yz_kaynagi"] or f"— {_tr(s['yz_hatasi'])}", _tr("Sapma"): _tr(s["sapma"])}
             for s in satirlar], hide_index=True, width="stretch")
-        st.caption("Öncelik rengini sitenin kuralları belirler; yapay zekâ yalnız puanı ve karantinayı değiştirir. Hafif zorbalık metinlerinde formda \"sık sık\" ve \"devam ediyor\" seçilmiş sayılır.")
-        st.caption("Sitenin sözlüğü bu setteki metinlere bakılarak hazırlanmadı; rapora yazılacak ölçüm bu settir." if tur["set_no"] in test_modu.GORULMEMIS else
+        st.caption("Öncelik rengini sitenin kuralları belirler. Yapay zekâ puanı ve karantinayı değiştirir; son puan 7 veya üzerindeyse renk en az Turuncu olur. Hafif zorbalık metinlerinde formda \"sık sık\" ve \"devam ediyor\" seçilmiş sayılır.")
+        st.caption("Sitenin sözlüğü bu setteki metinlere bakılarak hazırlanmadı; rapora yazılacak ölçüm bu settir." if test_modu.gorulmemis_olcum(tur["set_no"], satirlar) else
                    "Sitenin sözlüğü bu metinlere bakılarak genişletildi. Bu yüzden sonuç, rapora sitenin genel başarı oranı olarak yazılamaz.")
         st.download_button("Test sonuçlarını indir (CSV)", data=test_modu.csv_uret(tur, satirlar), mime="text/csv", key="tm_csv",
                            file_name=f"TEST_sonuclari_tur{tur['id']}_set{tur['set_no']}.csv",

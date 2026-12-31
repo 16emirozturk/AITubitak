@@ -23,7 +23,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-SURUM = "2.3"
+SURUM = "2.4"
 MAKS_METIN_UZUNLUGU = 10_000
 
 ONCELIKLER = ("Sinyal yok", "Düşük", "Orta", "Yüksek", "Acil")
@@ -196,7 +196,33 @@ _SONUC = (r"(?:bilirsin|gorursun|daha beter|daha kotu|pisman ol\w*|basina is\w*|
 _UYGUNSUZ = r"(?:uygunsuz|mustehcen|ciplak|rahatsiz edici|cinsel)"
 _GORSEL = r"(?:foto\w*|resim\w*|resm\w*|mesaj\w*|video\w*|goruntu\w*)"
 
+# v3.33: izinsiz görüntü çekme ve istenmeyen dokunma. Yazanın kendi yaptığı ("çektim", "dokundum") sayılmaz.
+_GIZLICE = (r"(?:gizli(?:ce| gizli)|gizliden|izinsiz(?:ce)?|haberi(?:m|miz)? (?:olmadan|yokken)|izni(?:m|miz)? (?:olmadan|yokken))")
+_KAYIT = r"(?:foto\w*|resim\w*|resm\w*|video\w*|goruntu\w*|sesi(?:mi|mizi|ni)|seslerimi\w*)"
+_CEKIYOR = (r"(?:cek(?:iyor(?!u[mz])|ti(?!m|k)|mis(?!im|iz)|ip|ilmis|ildi|iliyor)|"
+            r"kayde(?:tti(?!m|k)|tmis(?!im|iz)|diyor(?!u[mz])|dip|dilmis|dildi))")
+_RIZASIZ = (r"(?:istemedigi(?:m|miz)?(?: halde)?|istememe(?:me|mize)? ragmen|izin vermedigi(?:m|miz)? halde|izni(?:m|miz) olmadan|izinsiz|"
+            r"hayir deme(?:me|mize) ragmen|rahatsiz edici (?:bir )?(?:sekilde|bicimde)|zorla)")
+_ESYA = r"(?:esya|telefon|canta|kalem|defter|dolab|sira|bilgisayar|tablet|kitab|yemeg|kedi|kope[kg])"
+_DOKUNUYOR = (r"(?:dokun(?:du(?!m|k)|uyor(?!u[mz])|mus(?!um|uz)|up|maya calis)|elle(?:di(?!m|k)|mis(?!im|iz)|yip|meye calis)|"
+              r"elliyor(?!u[mz])|sarildi(?!m|k)|sariliyor(?!u[mz])|optu(?!m|k)|opuyor(?!u[mz])|opmeye calis)")
+_TOPLAN = r"(?:grup|toplan\w*|toplas\w*|adam topl\w*|planl?\w*|anlas(?:mis|ti|ip)\w*|sozles\w*|bekliyor\w*|pusu\w*)"
+
 _BAGLAM_HAM: tuple[tuple[str, str, int, str], ...] = (
+    # --- v3.33: toplu dövme planı, istenmeyen dokunma, izinsiz görüntü çekme
+    ("tehdit", "dövmek için toplanıyorlar", 3,
+     r"(?:(?<!canavari )(?<!bossu )(?<!demiri )dovmek icin (?:\w+ ){0,4}" + _TOPLAN + "|" + _TOPLAN + r" (?:\w+ ){0,4}dovme(?:k icin|ye gel)|"
+     r"dovmeyi (?:\w+ ){0,2}planl|(?:topluca|toplu halde|hep birlikte) (?:\w+ ){0,3}(?:saldiraca|dalaca))"),
+    ("tehdit", "istemediği hâlde dokunuyor", 3,
+     r"(?:(?<!telefonuma )(?<!esyama )(?<!esyalarima )(?<!cantama )(?<!defterime )(?<!dolabima )(?<!kalemime )"
+     + _RIZASIZ + r" (?:(?!" + _ESYA + r")\w+ ){0,5}" + _DOKUNUYOR + "|"
+     r"(?:beni|bizi|onu|kizlari|arkadasimi) (?:\w+ ){0,3}elle(?:di(?!m|k)|mis(?!im|iz)|meye calis)|(?:beni|bizi|onu|kizlari|arkadasimi) (?:\w+ ){0,3}elliyor(?!u[mz])|"
+     r"(?:vucudu|bacagi|gogsu|kalca|ozel bolge)(?:m|mu|mi)\w* (?:\w+ ){0,3}" + _DOKUNUYOR + ")"),
+    ("tehdit", "soyunma odasında / tuvalette görüntü çekiyor", 3,
+     r"(?:soyunma oda\w*|tuvalet\w*|lavabo\w*|dusta\w*|giyinirken|ustu(?:mu|muzu|nu) degistirirken) (?:\w+ ){0,3}"
+     r"(?:" + _KAYIT + r" (?:\w+ ){0,2}|(?:gizlice|beni|bizi|onu) (?:\w+ )?)" + _CEKIYOR),
+    ("dijital", "gizlice görüntü çekiyor", 3,
+     r"(?:" + _GIZLICE + r" (?:\w+ ){0,4}" + _KAYIT + r" (?:\w+ ){0,2}|" + _KAYIT + r" (?:\w+ ){0,3}" + _GIZLICE + r" (?:\w+ ){0,2})" + _CEKIYOR),
     # --- tehdit
     ("tehdit", "köşede sıkıştırırım", 3, _KISI + r" (?:\w+ ){0,4}sikistir(?:ir" + _BEN_BIZ + "|" + _GELECEK + ")"),
     ("tehdit", "elim kayar", 3, r"(?:elim kayar (?:ha|bak|sana)|(?:dahaki|yoksa|bir daha|bi daha) (?:\w+ ){0,3}elim kayar)(?![a-z])"),
