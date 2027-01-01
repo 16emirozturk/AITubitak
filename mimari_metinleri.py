@@ -20,8 +20,8 @@ SEKMELER = (
     ("Veri yolculuğu", "Data journey", (
         ("1. Öğrenci metni yazar. Telefon, T.C. kimlik no, e-posta ve IBAN otomatik maskelenir; ham metin saklanmaz.",
          "1. The student writes the text. Phone numbers, national ID numbers, e-mails and IBANs are masked automatically; the raw text is not stored."),
-        ("2. Yerel kural motoru risk puanı, özet ve spam değerlendirmesi üretir. Harici yapay zekâ anahtarı tanımlıysa maskelenmiş metin ayrıca analiz için gönderilir (aşağıya bakın).",
-         "2. The local rule engine produces a risk score, summary and spam assessment. If an external AI key is configured, the masked text is also sent for analysis (see below)."),
+        ("2. Yerel kural motoru risk puanı, özet ve spam değerlendirmesi üretir. Harici yapay zekâ açıksa maskelenmiş metin ayrıca analiz için gönderilir (aşağıya bakın).",
+         "2. The local rule engine produces a risk score, summary and spam assessment. If the external AI is switched on, the masked text is also sent for analysis (see below)."),
         ("3. Kayıt, uygulamanın SQLite veritabanına yazılır. Her işlem denetim geçmişine eklenir.",
          "3. The record is written to the application's SQLite database. Every action is added to the audit history."),
         ("4. Bildirim içeriğini yalnızca yetkili Yönetici ve öğretmen hesapları görür. Kurucu ekranlarında bildirim metni gösterilmez; ancak Kurucu'nun aldığı yedek dosyası bildirimleri de içerir.",
@@ -52,8 +52,8 @@ SEKMELER = (
          "Optionally, an encrypted copy of the database is backed up to a private GitHub repository; the encryption key is kept only in the secrets."),
     )),
     ("Yapay zekâ ve veri", "AI and data", (
-        ("Harici yapay zekâ (Groq; isteğe bağlı olarak Google Gemini) yalnızca okul yönetimi gizli ayarlara bir API anahtarı eklerse çalışır. Anahtar yoksa hiçbir veri dışarı gönderilmez.",
-         "External AI (Groq; optionally Google Gemini) runs only if the school adds an API key to the secrets. Without a key, no data leaves the application."),
+        ("Harici yapay zekâ (Groq; isteğe bağlı olarak Google Gemini) varsayılan olarak kapalıdır. Yalnızca okul yönetimi gizli ayarlara bir API anahtarı ekler ve Kurucu panelden açarsa çalışır. Kapalıyken hiçbir veri dışarı gönderilmez.",
+         "External AI (Groq; optionally Google Gemini) is off by default. It runs only if the school adds an API key to the secrets and the Founder switches it on. While it is off, no data leaves the application."),
         ("Servise yalnızca maskelenmiş bildirim metni ve 4 form cevabı (olay türü, tekrar, devam ediyor mu, acil destek) gider. Takip kodu, saat, ad, sınıf, cihaz bilgisi ve IP gönderilmez.",
          "Only the masked report text and 4 form answers (incident type, repetition, ongoing, urgent support) are sent. Tracking code, time, name, class, device data and IP are not sent."),
         ("Metindeki kişi adları yapay zekâya giden kopyada takma etiketle değiştirilir ([kişi 1] gibi); özet gelince gerçek ad geri konur. Bazı adlar kaçabilir. Yetkili kişi metni aynen görür.",

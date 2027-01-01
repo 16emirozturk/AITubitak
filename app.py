@@ -107,7 +107,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.32.3"
+APP_SURUMU = "3.34.0"
 ss = st.session_state
 
 
@@ -2034,7 +2034,7 @@ def _test_parti_dugmesi(tur: dict) -> None:
             (st.success if son["neden"] == test_modu.D_BITTI else st.warning)(son["neden"])
     if tur["arsiv"]:
         return
-    yz = db.ayar_getir("yapay_zeka", "acik") != "kapali" and llm_analiz.etkin_mi()
+    yz = db.yapay_zeka_izinli() and llm_analiz.etkin_mi()
     if not yz:
         st.warning("Yapay zekâ kapalı veya anahtarı yok; bu parti yalnız sitenin kendi kurallarıyla denenir.")
     try:
@@ -2077,7 +2077,7 @@ def _test_sonuclari(tur: dict) -> None:
             _tr("Yapay zekâ"): s["yz_kaynagi"] or f"— {_tr(s['yz_hatasi'])}", _tr("Sapma"): _tr(s["sapma"])}
             for s in satirlar], hide_index=True, width="stretch")
         st.caption("Öncelik rengini sitenin kuralları belirler. Yapay zekâ puanı ve karantinayı değiştirir; son puan 7 veya üzerindeyse renk en az Turuncu olur. Hafif zorbalık metinlerinde formda \"sık sık\" ve \"devam ediyor\" seçilmiş sayılır.")
-        st.caption("Sitenin sözlüğü bu setteki metinlere bakılarak hazırlanmadı; rapora yazılacak ölçüm bu settir." if tur["set_no"] in test_modu.GORULMEMIS else
+        st.caption("Sitenin sözlüğü bu setteki metinlere bakılarak hazırlanmadı; rapora yazılacak ölçüm bu settir." if test_modu.gorulmemis_olcum(tur["set_no"], satirlar) else
                    "Sitenin sözlüğü bu metinlere bakılarak genişletildi. Bu yüzden sonuç, rapora sitenin genel başarı oranı olarak yazılamaz.")
         st.download_button("Test sonuçlarını indir (CSV)", data=test_modu.csv_uret(tur, satirlar), mime="text/csv", key="tm_csv",
                            file_name=f"TEST_sonuclari_tur{tur['id']}_set{tur['set_no']}.csv",
@@ -2150,7 +2150,7 @@ def sayfa_kurucu_paneli() -> None:
     m2[2].metric("Uygulama sürümü", APP_SURUMU)
     m2[3].metric("Çalışma modu", "DEMO" if DEMO_MODU else _tr("CANLI"))
     if llm_analiz.ZORLA_KAPALI:
-        st.warning("Yapay zekâ Kurucu tarafından kapatıldı; yalnızca yerel kurallar çalışıyor.")
+        st.warning("Yapay zekâ kapalı; Kurucu açana kadar yalnızca yerel kurallar çalışır.")
     elif ai["etkin"]:
         st.info(f"{_tr('Yapay zekâ açık:')} {ai['saglayici']} · {ai['model'] or '-'}"
                 + (" · " + _tr("devre kesici açık (geçici hata)") if ai["devre_kesici"] else ""))
@@ -2226,18 +2226,19 @@ def sayfa_kurucu_paneli() -> None:
             db.ayar_yaz("bakim_modu", "0"); _kurucu_islem("Bakım modu kapatıldı")
             ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Bakım modu kapatıldı."; st.rerun()
 
-    ai_kapali = db.ayar_getir("yapay_zeka", "acik") == "kapali"
+    ai_kapali = not db.yapay_zeka_izinli()
     with st.container(border=True):
         st.markdown("**" + _tr("Yapay zekâ analizi") + "**")
-        st.write(_tr("Şu an: ") + (_tr("KAPALI (Kurucu)") if ai_kapali else _tr("Ayara göre")))
+        st.write(_tr("Şu an: ") + (_tr("KAPALI") if ai_kapali else _tr("Ayara göre")))
         st.caption("Kapatılırsa harici servise hiçbir metin gönderilmez, risk puanı yalnızca yerel kurallarla hesaplanır. Kota, maliyet veya gizlilik endişesinde kullanın.")
+        st.caption("Yapay zekâ varsayılan olarak kapalıdır. Açarsanız bildirim metni dışarıdaki bir servise gider; kişi adları gizlenir ama bazıları kaçabilir.")
         if not ai_kapali:
             if st.button("Yapay zekâyı kapat", key="kp_ai_kapat"):
-                db.ayar_yaz("yapay_zeka", "kapali"); _kurucu_islem("Yapay zekâ kapatıldı")
+                db.ayar_yaz(db.YAPAY_ZEKA_IZNI, "kapali"); _kurucu_islem("Yapay zekâ kapatıldı")
                 ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Yapay zekâ kapatıldı."; st.rerun()
-        elif st.button("Yapay zekâyı yeniden aç", type="primary", key="kp_ai_ac"):
-            db.ayar_yaz("yapay_zeka", "acik"); _kurucu_islem("Yapay zekâ yeniden açıldı")
-            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Yapay zekâ yeniden açıldı."; st.rerun()
+        elif st.button("Yapay zekâyı aç", type="primary", key="kp_ai_ac"):
+            db.ayar_yaz(db.YAPAY_ZEKA_IZNI, "acik"); _kurucu_islem("Yapay zekâ açıldı")
+            ss["_kurucu_not"] = True; ss["_kurucu_metin"] = "Yapay zekâ açıldı."; st.rerun()
 
     _test_modu_karti()
 
@@ -2641,7 +2642,7 @@ SAYFALAR = {
     "Güvenli kullanım": sayfa_guvenli_kullanim,
 }
 
-llm_analiz.ZORLA_KAPALI = db.ayar_getir("yapay_zeka", "acik") == "kapali"
+llm_analiz.ZORLA_KAPALI = not db.yapay_zeka_izinli()
 oturum_denetle()
 _yukleme_siniri()
 

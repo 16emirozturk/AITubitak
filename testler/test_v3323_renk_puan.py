@@ -116,9 +116,10 @@ def test_yalniz_kural_sayimi_yapay_zeka_renginden_etkilenmez(monkeypatch):
     assert (o["yakalanan"], o["kural_yakalanan"]) == (1, 0)
 
 
-@pytest.mark.parametrize("set_no,beklenen", [(1, (20, 3, 5)), (2, (19, 3, 1)), (3, (2, 2, 2))])
-def test_uc_sette_one_cikan_sayisi_v3322_ile_ayni(set_no, beklenen):
-    """Yapay zekâ kapalı. Renk değişti ama 'Acil / Öncelikli' listesine giren metin sayısı (ciddi, zararsız, hafif) değişmedi."""
+@pytest.mark.parametrize("set_no,beklenen", [(1, (20, 4, 5)), (2, (19, 3, 1)), (3, (8, 0, 2))])
+def test_uc_sette_one_cikan_sayisi(set_no, beklenen):
+    """Yapay zekâ kapalı. Renk değişti ama 'Acil / Öncelikli' listesine giren metin sayısı (ciddi, zararsız, hafif).
+    v3.32.3'te (20, 3, 5), (19, 3, 1), (2, 2, 2) idi; v3.34 kurallarıyla değişti."""
     say = dict.fromkeys("ABC", 0)
     for m in tm.metinler(set_no):
         s = tm.metni_analiz_et(m["metin"], m["form"], None)
@@ -129,9 +130,9 @@ def test_uc_sette_one_cikan_sayisi_v3322_ile_ayni(set_no, beklenen):
     assert tuple(say.values()) == beklenen
 
 
-def test_puan_sozluk_eposta_esigi_ve_sema_ayni():
-    assert (risk.KURAL_SURUMU, ht.SURUM, eposta_uyari.ACIL_PUAN, db.SEMA_SURUMU) == ("risk-1.2", "2.3", 8, 6)
-    assert onc.KURAL_SURUMU == "oncelik-1.1" and tm.GORULMEMIS == {3}
+def test_surumler_eposta_esigi_ve_sema():
+    assert (risk.KURAL_SURUMU, ht.SURUM, eposta_uyari.ACIL_PUAN, db.SEMA_SURUMU) == ("risk-1.4", "2.5", 8, 6)
+    assert onc.KURAL_SURUMU == "oncelik-1.1" and tm.GORULMEMIS == set()
 
 
 def test_yeni_metinler_yedi_dilde():

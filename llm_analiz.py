@@ -1,7 +1,7 @@
 """v3.4: İsteğe bağlı harici LLM analizi (Google Gemini veya Groq). Ek kütüphane gerektirmez (yalnızca urllib).
 
 İlkeler:
-- KAPALI başlar: secrets'ta [ai] bölümü ve api_anahtari yoksa hiçbir şey gönderilmez; yerel kural motoru çalışır.
+- KAPALI başlar: secrets'ta anahtar olsa bile Kurucu panelden açmadıkça hiçbir şey gönderilmez; yerel kural motoru çalışır.
 - Servise yalnızca MASKELENMİŞ açıklama metni ve 4 form cevabı gider. Takip kodu, zaman, sınıf, IP, jeton gitmez.
 - v3.28: metindeki kişi adları yalnızca gönderilen kopyada takma adla değişir (isim_maskeleme); özet gelince gerçek ad geri konur.
   Maskeleme çalışamazsa metin HİÇ gönderilmez, yerel kurallar kullanılır.
@@ -68,7 +68,7 @@ class LlmSonuc:
     kaynak: str          # örn. "gemini:gemini-2.5-flash"
 
 
-ZORLA_KAPALI = False   # Kurucu "yapay zekâyı kapat" anahtarı; uygulama her çalışmada veritabanından günceller
+ZORLA_KAPALI = True    # v3.34: varsayılan KAPALI. app.py her çalışmada Kurucu'nun iznine göre günceller (db.yapay_zeka_izinli)
 
 
 def yapilandirma() -> dict | None:

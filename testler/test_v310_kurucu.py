@@ -66,12 +66,13 @@ def test_bildirim_alimi_durdur_ve_forma_yansir(temiz_veritabani):
 
 
 def test_yapay_zeka_kapatma_anahtari(temiz_veritabani):
+    db.ayar_yaz(db.YAPAY_ZEKA_IZNI, "acik")      # v3.34: varsayılan kapalı
     at = _app("Kurucu kontrol paneli", rol="kurucu"); at.run()
     _bul(at, "Yapay zekâyı kapat")[0].click().run()
-    assert db.ayar_getir("yapay_zeka") == "kapali"
+    assert db.ayar_getir(db.YAPAY_ZEKA_IZNI) == "kapali"
     at2 = _app("Kurucu kontrol paneli", rol="kurucu"); at2.run()
     assert llm_analiz.ZORLA_KAPALI is True and llm_analiz.yapilandirma() is None
-    _bul(at2, "Yapay zekâyı yeniden aç")[0].click().run()
+    _bul(at2, "Yapay zekâyı aç")[0].click().run()
     at3 = _app("Genel bakış"); at3.run()
     assert llm_analiz.ZORLA_KAPALI is False
 

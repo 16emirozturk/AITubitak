@@ -82,7 +82,7 @@ def kontrol_listesi(*, hesap_hatasi: str, ayni_kullanici: bool, demo_modu: bool,
     else:
         ekle("ok", "Demo modu", "Kapalı.")
     if ai_zorla_kapali:
-        ekle("uyari", "Yapay zekâ", "Kurucu tarafından kapatıldı; yalnızca yerel kurallar çalışıyor.")
+        ekle("ok", "Yapay zekâ", "Kapalı; Kurucu açana kadar yalnızca yerel kurallar çalışır, dışarıya metin gitmez.")
     elif ai_acik:
         ekle("ok", "Yapay zekâ", "Açık; servise yalnızca maskelenmiş metin gidiyor.")
     else:

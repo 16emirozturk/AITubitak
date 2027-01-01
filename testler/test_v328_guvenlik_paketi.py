@@ -85,7 +85,7 @@ def test_maskeleme_bozulursa_hic_gonderilmez_ama_kayit_olusur(temiz_veritabani, 
 
 
 def test_eksik_ad_listesi_hata_verir(monkeypatch, tmp_path):
-    for ad in ("adlar.txt", "kelimeler.txt", "yaygin_adlar.txt"):
+    for ad in ("adlar.txt", "kelimeler.txt", "yaygin_adlar.txt", "ek_adlar.txt"):
         (tmp_path / ad).write_text("ali\n", encoding="utf-8")
     monkeypatch.setattr(im, "VERI", tmp_path)
     im._listeler.cache_clear()

@@ -1,4 +1,4 @@
-# Güvenli Okul — Bildirim ve Takip Platformu (v3.32.3)
+# Güvenli Okul — Bildirim ve Takip Platformu (v3.34.0)
 
 Okullarda akran zorbalığı bildirimlerini toplamak, **insan incelemesi** için önceliklendirmek ve süreci
 izlenebilir kılmak için hazırlanmış bir Streamlit prototipidir. Karar veren bir sistem **değildir**.
@@ -238,6 +238,7 @@ api_anahtari = "..."        # kendi anahtarınız; GitHub'a koymayın
 model = ""                  # boş = varsayılan
 ```
 Ayrıntı: `DEGISIKLIKLER_v3.4.0.md`.
+v3.34.0: anahtar eklense bile yapay zekâ kapalı başlar; Kurucu panelden açar. Ayrıntı: `DEGISIKLIKLER_v3.34.0.md`.
 
 ## v3.30.0 — Acil bildirimde e-posta uyarısı (isteğe bağlı)
 Kırmızı öncelikli veya risk puanı 8 ve üzeri bir bildirim gelince Secrets'taki alıcılara "siteye girip bakın" e-postası gider;

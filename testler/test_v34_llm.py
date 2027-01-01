@@ -206,11 +206,13 @@ def test_mimari_sayfasi_herkese_acik(temiz_veritabani, dil):
 
 
 def test_mimari_sayfasi_ai_acikken_uyarir(temiz_veritabani, ai_acik):
+    db.ayar_yaz(db.YAPAY_ZEKA_IZNI, "acik")      # v3.34: varsayılan kapalı
     at = _app("Gizlilik ve güvenlik mimarisi", rol="").run()
     assert "ŞU AN AÇIK" in _md(at)
 
 
 def test_yeni_bildirim_ai_acikken_bilgilendirir(temiz_veritabani, ai_acik):
+    db.ayar_yaz(db.YAPAY_ZEKA_IZNI, "acik")      # v3.34: varsayılan kapalı
     at = _app("Yeni bildirim", rol="").run()
     assert not at.exception
     assert any("harici bir yapay zekâ" in i.value for i in at.info)
@@ -254,6 +256,7 @@ def test_baglanti_testi_anahtarsiz(monkeypatch):
 
 
 def test_test_dugmesi_yalniz_yonetici(temiz_veritabani, ai_acik):
+    db.ayar_yaz(db.YAPAY_ZEKA_IZNI, "acik")      # v3.34: varsayılan kapalı
     assert any(b.key == "ai_test" for b in _app("Gizlilik ve güvenlik mimarisi", rol="yonetici").run().button)
     assert not any(b.key == "ai_test" for b in _app("Gizlilik ve güvenlik mimarisi", rol="").run().button)
     d = _app("Gizlilik ve güvenlik mimarisi", rol="yonetici").run()

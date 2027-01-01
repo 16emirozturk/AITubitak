@@ -3367,3 +3367,11 @@ for _k, _ceviri in _V3323.items():
     for _language, _v in zip(_V3323_DIL, _ceviri, strict=True):
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
 EXACT_ONLY.update(_V3323)
+
+
+# v3.34: yapay zekâ varsayılan kapalı, zararsız bağlam. Metinler tam eşleşmeyle çevrilir.
+from i18n_v334 import DILLER as _V334_DIL, METINLER as _V334
+for _k, _ceviri in _V334.items():
+    for _language, _v in zip(_V334_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+EXACT_ONLY.update(_V334)

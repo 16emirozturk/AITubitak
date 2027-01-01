@@ -30,6 +30,14 @@ def _ai_arka_plan_sifirla():
 
 
 @pytest.fixture(autouse=True)
+def _yapay_zeka_anahtari(monkeypatch):
+    """v3.34'te yapay zekâ varsayılan kapalıdır. Yapay zekâyı sahte servisle deneyen testler için modül anahtarı açılır;
+    app.py çalıştıran testlerde anahtarı yine veritabanındaki izin belirler (test_v334 varsayılanı ayrı denetler)."""
+    import llm_analiz
+    monkeypatch.setattr(llm_analiz, "ZORLA_KAPALI", False)
+
+
+@pytest.fixture(autouse=True)
 def _uzak_yedek_sifirla():
     """Uzak yedek kancası ve zamanlayıcısı testler arasında sızmasın."""
     import uzak_yedek

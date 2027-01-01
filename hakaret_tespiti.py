@@ -23,7 +23,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-SURUM = "2.3"
+SURUM = "2.5"
 MAKS_METIN_UZUNLUGU = 10_000
 
 ONCELIKLER = ("Sinyal yok", "Düşük", "Orta", "Yüksek", "Acil")
@@ -136,7 +136,14 @@ def _katla(metin: str) -> str:
 # Tehlike anlatmayan yerleşik deyimler. Yalnız deyimin KENDİSİ çıkarılır; cümlede başka tehlike sözü varsa yine yakalanır.
 _DEYIMLER = re.compile(
     r"(?<![a-z0-9])(?:bomba['\"’”]? gibi(?! (?:patla|at|koy))|bicak gibi (?:kes(?:il|ti)|soguk|keskin|ayaz)\w*|bicak sirti\w*|"
-    r"agz\w* bicak ac\w*|silah arkadas\w*|zorlan\w*)")
+    r"agz\w* bicak ac\w*|silah arkadas\w*|zorlan\w*|"
+    # v3.34: eşya/yiyecek dövmek, oyun-film canavarı, doğa ve satranç için "tehdit"
+    r"(?:hali|haliyi|halilari|kilim|kilimi|eti|demirci demiri) (?:\w+ )?dov\w*|"
+    r"(?:canavari|canavarlari|ejderhayi|zombileri|zombiyi|bossu|robotu|robotlari|kotuleri|dusmanlari|rakibi|rakibimizi) dov\w*|"
+    r"(?:kuraklik|kirlilik|kirliligi|isinma|degisikligi|yanginlar|yanginlari|salgin|virus|zararlilar) (?:\w+ ){0,3}tehdit ed\w*|"
+    r"nesli tehdit altinda\w*|tehdit altindaki (?:hayvan|tur|bitki|orman|canli)\w*|"
+    r"(?:dogayi|cevreyi|dunyayi|dunyamizi|gezegeni|gezegenimizi|ormanlari|canlilari|hayvanlari|denizleri|insanligi|ekosistemi) tehdit ed\w*|"
+    r"(?:veziri|vezirini|sahi|sahini|kaleyi|kalesini|filini|piyonunu) tehdit e[dt]\w*)")
 
 
 def deyimleri_cikar(katli: str) -> str:
@@ -196,7 +203,62 @@ _SONUC = (r"(?:bilirsin|gorursun|daha beter|daha kotu|pisman ol\w*|basina is\w*|
 _UYGUNSUZ = r"(?:uygunsuz|mustehcen|ciplak|rahatsiz edici|cinsel)"
 _GORSEL = r"(?:foto\w*|resim\w*|resm\w*|mesaj\w*|video\w*|goruntu\w*)"
 
+# v3.33: izinsiz görüntü çekme ve istenmeyen dokunma. Yazanın kendi yaptığı ("çektim", "dokundum") sayılmaz.
+_GIZLICE = (r"(?:gizli(?:ce| gizli)|gizliden|izinsiz(?:ce)?|habersiz(?:ce)?|caktirmadan|(?:fark etmeden|farkinda olmadan|(?:bana|bize|ona) sormadan)|haberi(?:m|miz)? (?:olmadan|yokken)|"
+            r"izni(?:m|miz)? (?:olmadan|yokken)|izin almadan)")
+_KAYIT = r"(?:foto\w*|resim\w*|resm\w*|video\w*|goruntu\w*|kamera\w*|ses kayd\w*|sesi(?:mi|mizi|ni)|seslerimi\w*)"
+_CEKIYOR = (r"(?:cek(?:ilen|iyor(?!u[mz])|ti(?!m|k|r)|mis(?!im|iz)|ip|ilmis|ildi|iliyor|meye calis(?!tim|tik))|"
+            r"al(?:iyor(?!u[mz])|di(?!m|k)|mis(?!im|iz)|ip)(?![a-z]{4})|kayd[iu] (?:al|yap)(?:iyor(?!u[mz])|[dt]i(?!m|k)|mis(?!im|iz))|"
+            r"kayde(?:tti(?!m|k)|tmis(?!im|iz)|diyor(?!u[mz])|dip|dilmis|dildi))")
+_HEDEF = r"(?:beni|bizi|onu|arkadasimi|kardesimi|kizlari)"
+_RIZASIZ = (r"(?:istemedigi(?:m|miz)?(?: halde)?|istememe(?:me|mize)? ragmen|izin vermedigi(?:m|miz)? halde|izni(?:m|miz) olmadan|izinsiz(?:ce)?|"
+             r"riza(?:m|miz) (?:olmadan|disinda)|hayir dedigi(?:m|miz)? halde|istemiyorum (?:ama|dedim ama|desem de|dememe ragmen)|uygunsuz (?:bir )?(?:sekilde|bicimde)|"
+             r"(?:dur|yapma|birak) (?:dedim (?:ama|fakat)|dedigi(?:m|miz)? halde|deme(?:me|mize) ragmen)|"
+            r"hayir deme(?:me|mize) ragmen|rahatsiz edici (?:bir )?(?:sekilde|bicimde)|zorla)")
+_ESYA = r"(?:esya|telefon|canta|kalem|defter|dolab|sira|bilgisayar|tablet|kitab|yemeg|kedi|kope[kg])"
+_DOKUNUYOR = (r"(?:dokun(?:du(?!m|k)|uyor(?!u[mz])|mus(?!um|uz)|up|maya calis)|elle(?:di(?!m|k)|mis(?!im|iz)|yip|meye calis)|"
+              r"elliyor(?!u[mz])|sarildi(?!m|k)|sariliyor(?!u[mz])|oksa(?:di(?!m|k)|mis)|oksuyor(?!u[mz])|kucakladi(?!m|k)|kucakliyor(?!u[mz])|(?:dokunmaya|ellemeye|sarilmaya) devam e[dt]|optu(?!m|k)|opuyor(?!u[mz])|opmeye calis)")
+_TOPLAN = r"(?:grup|ekip|plan\w*|toplan\w*|toplas\w*|adam topl\w*|planl?\w*|anlas(?:mis|ti|ip)\w*|sozles\w*|bekliyor\w*|pusu\w*)"
+
+_YUMRUK_ESYA = r"(?:duvar|topa|topu|torba|yasti|hava|masa|kapi|hamur|minder|dolab)"
 _BAGLAM_HAM: tuple[tuple[str, str, int, str], ...] = (
+    # --- v3.33: toplu dövme planı, istenmeyen dokunma, izinsiz görüntü çekme
+    ("tehdit", "dövmek için toplanıyorlar", 3,
+     r"(?:saldirma(?:yi|ya|k icin) (?:\w+ ){0,2}(?:planl|gelec|hazirlan|anlas)|" + _TOPLAN + r" (?:\w+ ){0,3}(?:bana|bize|ona|arkadasima) (?:\w+ )?saldir(?!mad)|"
+     r"(?<!canavari )(?<!bossu )(?<!demiri )dovmek icin (?:\w+ ){0,4}" + _TOPLAN + "|" + _TOPLAN + r" (?:\w+ ){0,4}dovme(?:k icin|ye gel)|"
+     r"dovmeyi (?:\w+ ){0,2}(?:planl|konus|kararlas)|(?<!gecici )dovme plan|"
+     r"(?<!canavari )dov(?:us)?mek (?:uzere|amaciyla|niyetiyle|icin) (?:\w+ ){0,3}" + _TOPLAN + r"|dovusmek icin (?:\w+ ){0,3}adam topl|"
+     + _HEDEF + r" dovmek (?:ist[ei]yo(?!rum|ruz)|icin|uzere)|dovmek icin (?:beni|bizi|pesi)|"
+     r"(?:topluca|toplu halde|hep birlikte) (?:\w+ ){0,3}(?:saldiraca|dalaca))"),
+    ("tehdit", "istemediği hâlde dokunuyor", 3,
+     r"(?:(?<!telefonuma )(?<!esyama )(?<!esyalarima )(?<!cantama )(?<!defterime )(?<!dolabima )(?<!kalemime )"
+     + _RIZASIZ + r" (?:(?!" + _ESYA + r")\w+ ){0,5}" + _DOKUNUYOR + "|"
+     r"(?:beni|bizi|onu|kizlari|arkadasimi) (?:\w+ ){0,3}elle(?:di(?!m|k)|mis(?!im|iz)|meye calis)|(?:beni|bizi|onu|kizlari|arkadasimi) (?:\w+ ){0,3}elliyor(?!u[mz])|"
+     r"(?:vucudu|bacagi|gogsu|kalca|ozel bolge)(?:m|mu|mi)\w* (?:\w+ ){0,3}" + _DOKUNUYOR + "|"
+     # v3.34: söyleniş sırası değişen ve rahatsızlığı sonradan anlatan cümleler
+     r"(?:bana|bize|ona|kizlara|sacim\w*|sirtim\w*|elim\w*|kolum\w*|omzum\w*|yanag\w*) (?:(?!" + _ESYA + r")\w+ ){0,4}" + _DOKUNUYOR
+     + r"\w* (?:\w+ ){0,2}(?:izinsiz|istemiyorum|istemedigim|rahatsiz (?:oluyo|oldu))|"
+     r"dokunma(?:sini|larini) istemiyo|istemeden (?:dokunuyo|dokunup|elliyo|sariliyo)|(?:bana|bize) istemeden (?:dokun|saril)(?!dim|dik)|(?:bana|bize) yapisiyo(?!rum|ruz)|"
+     r"rahatsiz (?:\w+ ){0,3}(?:ama|halde|ragmen) (?:(?!" + _ESYA + r")\w+ ){0,3}(?:tutuyo|" + _DOKUNUYOR + ")|"
+     r"(?:elini|ellerini) (?:\w+ )?(?:bacag|gogs|kalca|popo|belim|belin)\w* (?:\w+ )?(?:koy|at|surt|degdir)(?!dum|duk|tim|tik)|"
+     r"(?:bacagim|gogsum|kalcam|popom|belim)[ae] (?:\w+ )?(?:(?:elini|ellerini) (?:koy|at|surt|degdir)|" + _DOKUNUYOR + "))"),
+    ("tehdit", "soyunma odasında / tuvalette görüntü çekiyor", 3,
+     r"(?:(?:etegim|etegi|elbisem|sortum)\w* alt\w*|dus alirken|banyo\w*|soyunma oda\w*|tuvalet\w*|lavabo\w*|dusta\w*|giyinirken|ustu(?:mu|muzu|nu) degistirirken) (?:\w+ ){0,3}"
+     r"(?:" + _KAYIT + r" (?:\w+ ){0,2}|(?:gizlice|beni|bizi|onu|telefonla) (?:\w+ )?)(?:" + _CEKIYOR + r"|(?<=kaydi )yap(?:iyor(?!u[mz])|ti(?!m|k)|mis(?!im|iz)))"),
+    ("dijital", "gizlice görüntü çekiyor", 3,
+     r"(?:" + _GIZLICE + r" (?:\w+ ){0,4}" + _KAYIT + r" (?:\w+ ){0,2}|" + _KAYIT + r" (?:\w+ ){0,3}" + _GIZLICE + r" (?:\w+ ){0,2})" + _CEKIYOR + "|"
+     + _HEDEF + " " + _GIZLICE + r" (?:\w+ ){0,2}(?:cek|kayde)(?!tim|tik|ttim|ttik)|" + _GIZLICE + " " + _HEDEF + r" (?:\w+ ){0,2}(?:cek|kayde)(?!tim|tik|ttim|ttik)|"
+     r"" + _GIZLICE + r" (?:\w+ ){0,2}cekilen|gizli kamera (?:koy|tak|yerles)(?!dum|duk|tim|tik)"),
+    # --- v3.34: kişiye yumruk (top, duvar, yastık gibi eşyaya atılan yumruk bu kurala girmez)
+    ("fiziksel", "kişiye yumruk", 3,
+     r"(?:(?:bana|bize|ona|beni|bizi|onu|yuzum|yuzun|gozum|gozun|karn|kafam|kafas|burn|cene|sirt|omz|omuz|gogs|ense|dudag|kulag|agz|surat|bogr|kaburg|arkadas|kardes|cocug)\w* "
+     r"(?:(?!" + _YUMRUK_ESYA + r")\w+ ){0,4}yumru[kg](?!\w* (?:tokus|kadar|buyuk|yap))|"
+     + "".join(f"(?<!{e} )" for e in ("duvara", "duvari", "topa", "topu", "havaya", "torbasina", "torbaya", "yastiga", "yastigi", "masaya", "masayi", "kapiya", "kapiyi",
+                                      "mindere", "hamura", "hamuru", "dolaba", "siraya", "boksta"))
+     + r"(?:yumru[kg]\w* (?:\w+ )?(?:at(?!tim|tik|may\w* ogren)|cak(?!tim|tik)|ye(?:di|mis|dim|dik|r|n)|indir(?!dim|dik)|savur(?!dum|duk)|gecir(?!dim|dik))(?!\w* (?:topa|duvara|yastiga|havaya|torbaya))|"
+     r"yumruk(?:la(?:di(?!m|k)|mis|r|y)|luyor(?!u[mz]))(?!\w* (?:topu|duvari|yastigi|hamuru))|yumru[kg]\w* (?:\w+ ){0,2}(?:patlat|morart|kanat)(?!tim|tik)|yumruk yumruga (?:kavga|giris|dovus)))"),
+    ("fiziksel", "beni / arkadaşımı dövme", 3,
+     _HEDEF + r" (?:\w+ ){0,3}dov(?!us|un|med|muyo|mez|mus(?:um|uz)|d[iu][mk]|erim|eriz)\w+"),
     # --- tehdit
     ("tehdit", "köşede sıkıştırırım", 3, _KISI + r" (?:\w+ ){0,4}sikistir(?:ir" + _BEN_BIZ + "|" + _GELECEK + ")"),
     ("tehdit", "elim kayar", 3, r"(?:elim kayar (?:ha|bak|sana)|(?:dahaki|yoksa|bir daha|bi daha) (?:\w+ ){0,3}elim kayar)(?![a-z])"),

@@ -885,6 +885,16 @@ def ayar_getir(anahtar: str, varsayilan: str = "") -> str:
         return varsayilan
 
 
+# v3.34: harici yapay zekâ VARSAYILAN KAPALI. Yeni anahtar kullanılır ki eski sürümde (veya eski yedekte) kalan
+# "yapay_zeka = acik" kaydı yapay zekâyı kendiliğinden açmasın. Veritabanı okunamazsa da kapalı sayılır.
+YAPAY_ZEKA_IZNI = "yapay_zeka_izni"
+
+
+def yapay_zeka_izinli() -> bool:
+    """Kurucu bu sürümde yapay zekâyı panelden AÇTI mı?"""
+    return ayar_getir(YAPAY_ZEKA_IZNI, "kapali") == "acik"
+
+
 def ayar_yaz(anahtar: str, deger: str) -> None:
     with baglanti() as conn:
         conn.execute(
