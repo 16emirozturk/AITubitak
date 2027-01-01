@@ -6,6 +6,7 @@ tarafından incelenmelidir.
 from __future__ import annotations
 
 import html
+from datetime import date
 
 import streamlit as st
 from i18n import translate as _tr  # v3.2: modül genelinde arayüz çevirisi
@@ -126,52 +127,72 @@ def _isi_tablosu(matris: dict, satirlar: list[str], sutunlar: list[str]) -> str:
             f"<tr><th></th>{bas}</tr>{''.join(govde)}</table></div>")
 
 
+GUN_TAM = dict(zip(db.GUN_ADLARI, ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")))
+SEVIYE_RENK = {"Kırmızı": "#c0322b", "Turuncu": "#e0762b", "Sarı": "#d4a106", "Mavi": "#3b6fe0"}
+
+
+def cubuklar(veri: dict, renkler: list[str] | None = None) -> None:
+    """Yatay çubuk listesi: ad, çubuk ve sayı yan yana. Sıra verilen sıradır (st.bar_chart alfabetik dizer, adları keser)."""
+    en_buyuk = max(veri.values(), default=0) or 1
+    satir = []
+    for i, (ad, adet) in enumerate(veri.items()):
+        bas, ayrac, son = str(ad).partition(": ")
+        ad_metni = _tr(bas) + (ayrac + _tr(son) if ayrac else "")
+        renk = renkler[i] if renkler else "#3b6fe0"
+        satir.append(
+            "<div style='margin:0 0 .7rem'><div style='display:flex;justify-content:space-between;gap:1rem;font-size:.95rem'>"
+            f"<span>{html.escape(ad_metni)}</span><b>{int(adet)}</b></div>"
+            "<div style='height:10px;border-radius:5px;background:rgba(125,145,175,.25);margin-top:.2rem'>"
+            f"<div style='height:10px;border-radius:5px;width:{100 * adet / en_buyuk:.0f}%;background:{renk}'></div></div></div>")
+    st.markdown("<div>" + "".join(satir) + "</div>", unsafe_allow_html=True)
+
+
 def trend() -> None:
-    _baslik("ANALİTİK", "Trend ve ortam analizi",
-            "Bildirimlerin saat, gün, mekân ve türlere göre dağılımı. Yalnızca bu uygulamadaki kayıtları özetler.")
-    c1, c2 = st.columns(2)
-    gun = c1.selectbox("Dönem", [30, 90, 180, 365], index=1, format_func=lambda g: f"Son {g} gün", key="trend_gun")
-    k = c2.number_input("Küçük hücre eşiği (k)", min_value=3, max_value=20, value=5, key="trend_k",
-                        help="Çapraz tabloda sayısı bu değerden küçük hücreler kimliksizleştirme için gizlenir.")
-    o = db.trend_ozeti(int(gun), int(k))
+    """v3.32.2: önce yer ve gün; saat, hafta ve tablo "Ayrıntılı bilgiler" bölümünde. Hesaplar değişmedi."""
+    _baslik("ANALİTİK", "Trend ve ortam",
+            "Bildirimler en çok nerede ve ne zaman yapılıyor? Yalnız bu sitedeki bildirimler sayılır.")
+    gun = st.selectbox("Hangi dönem?", [30, 90, 180, 365], index=1, format_func=lambda g: f"Son {g} gün", key="trend_gun")
+    k = int(ss.get("trend_k", 5))        # kutusu aşağıda, ayrıntıların içinde
+    o = db.trend_ozeti(int(gun), k)
     if not o["toplam"]:
         st.info("Bu dönemde kayıt yok.")
         return
     if o["toplam"] < 20:
-        st.warning(f"{_tr('Kayıt sayısı:')} {o['toplam']}. {_tr('Yüzdeler ve eğilimler yanıltıcı olabilir, yorum yapmayın.')}")
+        st.warning("Bildirim sayısı çok az. Bu sayılardan okul hakkında sonuç çıkarmayın.")
     m = st.columns(3)
-    m[0].metric("Kayıt sayısı", o["toplam"])
-    en_cok_ortam = next(iter(o["ortam"]), "—")
-    m[1].metric("En çok bildirilen ortam", _tr(en_cok_ortam))
-    m[2].metric("En çok bildirilen tür", _tr(next(iter(o["tur"]), "—")))
+    m[0].metric("Gelen bildirim", o["toplam"])
+    m[1].metric("En çok nerede?", _tr(next(iter(o["ortam"]), "—")))
+    m[2].metric("En çok hangi olay?", _tr(next(iter(o["tur"]), "—")))
 
-    st.subheader("Ne zaman bildiriliyor?")
     a, b = st.columns(2, gap="large")
     with a:
-        st.caption("Saate göre (bildirimin yapıldığı saat)")
-        st.bar_chart({f"{h:02d}": v for h, v in o["saat"].items()})
+        st.subheader("Olaylar nerede oluyor?")
+        cubuklar(o["ortam"])
     with b:
-        st.caption("Haftanın gününe göre")
-        st.bar_chart(o["haftanin_gunu"])
-    st.subheader("Haftalık eğilim")
-    st.bar_chart(o["hafta"])
-    st.caption("Bildirim sayısındaki artış, olayların arttığını değil bildirme isteğinin arttığını da gösterebilir; "
-               "ayrım için ayrı bir ölçüm (ör. anket) gerekir. Saat, olayın değil bildirimin saatidir; "
-               "anonim kayıtlarda zaman dakika ve saniye hassasiyetinde kaydedilir.")
+        st.subheader("Hangi gün bildiriliyor?")
+        cubuklar({GUN_TAM[g]: v for g, v in o["haftanin_gunu"].items()})
+    st.caption("Gün ve saat, olayın değil bildirimin yazıldığı zamandır. Bildirimlerin artması zorbalığın arttığını kanıtlamaz; "
+               "öğrenciler daha çok bildirmeye başlamış da olabilir.")
 
-    st.subheader("Hangi ortamda, hangi tür?")
-    d1, d2 = st.columns(2, gap="large")
-    with d1:
-        st.caption("Ortama göre")
-        st.bar_chart(o["ortam"], horizontal=True)
-    with d2:
-        st.caption("Olay türüne göre")
-        st.bar_chart(o["tur"], horizontal=True)
-    st.markdown("**Ortam haritası (ısı tablosu)**")
-    st.markdown(_isi_tablosu(o["matris"], ORTAMLAR, [t for t in OLAY_TURLERI]), unsafe_allow_html=True)
-    if o["gizlenen_hucre"]:
-        st.caption(f"{_tr('Gizlenen hücre (‘·’)')}: {o['gizlenen_hucre']} · {_tr('Gizlenen kayıt')}: "
-                   f"{o['gizlenen_kayit']} · {_tr('Eşik (k)')}: {int(k)}")
+    with st.expander("Ayrıntılı bilgiler"):
+        st.markdown("**" + _tr("Saat kaçta bildiriliyor?") + "**")
+        st.bar_chart({f"{h:02d}": v for h, v in o["saat"].items()}, sort=False, height=240)
+        st.markdown("**" + _tr("Hafta hafta bildirim sayısı") + "**")
+        st.bar_chart({_hafta_basi(h): v for h, v in o["hafta"].items()}, sort=False, height=240)
+        st.caption("Grafikte her haftanın pazartesi günü yazar. Bildirim gelmeyen haftalar görünmez.")
+        st.markdown("**" + _tr("Nerede, hangi olay?") + "**")
+        st.markdown(_isi_tablosu(o["matris"], ORTAMLAR, list(OLAY_TURLERI)), unsafe_allow_html=True)
+        st.caption(f"{_tr('Koyu kutu daha çok bildirim demektir. Nokta (·), hiç bildirim olmadığını veya sayının gizlendiğini gösterir. Gizleme sınırı:')} {k}")
+        if o["gizlenen_hucre"]:
+            st.caption(f"{_tr('Gizlenen hücre (‘·’)')}: {o['gizlenen_hucre']} · {_tr('Gizlenen kayıt')}: {o['gizlenen_kayit']}")
+        st.number_input("Kaçtan az bildirim gizlensin?", min_value=3, max_value=20, value=5, key="trend_k",
+                        help="Az sayıda bildirim varsa kimin yazdığı tahmin edilebilir. Bu yüzden küçük sayılar tabloda gösterilmez.")
+
+
+def _hafta_basi(hafta: str) -> str:
+    """'2026-H49' -> '30.11.2026' (haftanın pazartesi günü)."""
+    yil, no = hafta.split("-H")
+    return date.fromisocalendar(int(yil), int(no), 1).strftime("%d.%m.%Y")
 
 
 # ================================================ E) GİZLİLİK VE KVKK PANELİ

@@ -3351,3 +3351,11 @@ for _k, _ceviri in _V332.items():
     for _language, _v in zip(_V332_DIL, _ceviri, strict=True):
         (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
 EXACT_ONLY.update(_V332)
+
+
+# v3.32.2: sadeleştirilen İstatistikler ve Trend sayfaları. Metinler tam eşleşmeyle çevrilir.
+from i18n_v3322 import DILLER as _V3322_DIL, METINLER as _V3322
+for _k, _ceviri in _V3322.items():
+    for _language, _v in zip(_V3322_DIL, _ceviri, strict=True):
+        (CATALOG if _language == EN else MULTI_CATALOG[_language])[_k] = _v
+EXACT_ONLY.update(_V3322)

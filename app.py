@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 import types
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -107,7 +107,7 @@ SORGU_PENCERE_SN, SORGU_MAKS = 300, 10        # takip kodu tahminine karşı sı
 ISTATISTIKLER_HERKESE_ACIK = False
 SLA_SAAT = 24                        # ilk incelemeye alınmayan kayıt bu süreden sonra "gecikmiş" sayılır
 
-APP_SURUMU = "3.32.1"
+APP_SURUMU = "3.32.2"
 ss = st.session_state
 
 
@@ -1410,68 +1410,78 @@ def sayfa_inceleme() -> None:
 
 
 # ========================================================== 6. İSTATİSTİKLER
-def _saat_metni(o: dict) -> str:
+SEVIYE_KISA = {"Kırmızı": "acil", "Turuncu": "yüksek öncelikli", "Sarı": "öncelikli", "Mavi": "standart"}
+
+
+def _sure_metni(o: dict) -> str:
+    """Ortadaki süreyi (medyan) okunur yazar: 2 günden kısaysa saat, uzunsa gün."""
     if not o["n"]:
         return _tr("Veri yok")
-    birim = {"English": "h", "Deutsch": "Std.", "Français": "h", "Español": "h", "العربية": "س",
-             "Azərbaycan dili": "saat"}.get(ss.get("dil"), "sa")
-    return f"{o['medyan']:.1f} {birim} (n={o['n']})"
+    saat = o["medyan"]
+    if saat < 1:
+        return _tr("1 saatten az")
+    return f"{saat:.0f} {_tr('saat')}" if saat < 48 else f"{saat / 24:.0f} {_tr('gün')}"
 
 
 def sayfa_istatistikler() -> None:
+    """v3.32.2: önce en gerekli dört sayı ve iki grafik; kalan her şey "Ayrıntılı bilgiler" bölümünde. Hesaplar değişmedi."""
     st.title("İstatistikler")
     if not ISTATISTIKLER_HERKESE_ACIK:
         yonetici_gerekli("İstatistikler")
     s = db.istatistik_ozeti()
-    st.caption("Grafikler yalnızca bu uygulamada kayıtlı bilgileri özetler; okul geneline ilişkin sonuç göstermez.")
+    st.caption("Kaç bildirim geldi, kaçı incelendi ve ne kadar aciller? Yalnız bu sitedeki bildirimler sayılır.")
     if not s["toplam"]:
         st.info("Henüz kayıt yok. Yeni kayıtlar eklendikçe istatistikler burada görüntülenir.")
         return
     if s["toplam"] < 10:
-        st.warning("Kayıt sayısı çok az; yüzdeler ve karşılaştırmalar yanıltıcı olabilir, yorum yapmayın.")
+        st.warning("Bildirim sayısı çok az. Bu sayılardan okul hakkında sonuç çıkarmayın.")
     if s.get("demo"):
         st.info(_tr("Demo kayıtları dahil:") + f" {s['demo']}/{s['toplam']}. "
                 + _tr("Demo kayıtları gerçek olay olarak yorumlanmamalıdır."))
+    d = s["durum"]
     m = st.columns(4)
-    m[0].metric("Toplam bildirim", s["toplam"])
-    m[1].metric("Anonim oranı", f"%{100 * s['anonim'] / s['toplam']:.0f}")
-    m[2].metric("İlk işlem süresi (medyan)", _saat_metni(s["ilk_inceleme_saat"]))
-    m[3].metric("Sonuçlanma süresi (medyan)", _saat_metni(s["sonuclanma_saat"]))
-    f1, f2, f3 = st.columns(3)
-    f1.metric("Filtrelenen veri (karantina)", s["filtrelenen"],
-              help=_tr("Spam/test/şaka olabileceği düşünülen kayıtlar. Silinmez; toplam bildirim sayısına dahildir."))
-    f2.metric("Yüksek riskli açık kayıt (7+)", s["yuksek_risk_acik"])
-    f3.metric("Gerçek (demo olmayan) bildirim", s["gercek"])
+    m[0].metric("Gelen bildirim", s["toplam"])
+    m[1].metric("Henüz incelenmedi", d["İnceleme bekliyor"])
+    m[2].metric("Üzerinde çalışılıyor", d["İnceleniyor"] + d["Takip gerekiyor"])
+    m[3].metric("Kapandı", d["Sonuçlandırıldı"])
+    if s["yuksek_risk_acik"]:
+        st.warning(f"{_tr('Kapanmamış yüksek riskli bildirim sayısı:')} {s['yuksek_risk_acik']}. "
+                   + _tr("Önce bunlar incelenmeli."))
     c1, c2 = st.columns(2, gap="large")
     with c1:
-        st.subheader("Durum dağılımı")
-        st.bar_chart(s["durum"], horizontal=True)
-        st.subheader("Risk puanı dağılımı")
-        st.bar_chart(s["risk_dagilimi"], horizontal=True)
-        st.caption(_tr("Karantinadaki kayıtlar bu dağılıma dahil değildir; yukarıda ayrıca sayılır."))
-        st.subheader("Öncelik seviyesi dağılımı")
-        st.bar_chart(s["oncelik_seviyesi"], horizontal=True)
-        st.caption(_tr("Nihai önceliği yetkili tarafından belirlenen kayıt:") + f" {s['nihai_belirlenen']}")
-        st.subheader("Öncelik sinyali dağılımı")
-        st.bar_chart(s["oncelik"], horizontal=True)
+        st.subheader("Ne kadar acil?")
+        ek_sayfalar.cubuklar({f"{sv}: {SEVIYE_KISA[sv]}": adet for sv, adet in s["oncelik_seviyesi"].items()},
+                             renkler=list(ek_sayfalar.SEVIYE_RENK.values()))
     with c2:
-        st.subheader("Olay türü dağılımı")
-        st.bar_chart(s["tur"], horizontal=True)
-        st.subheader("Son 30 gün: günlük bildirim")
+        st.subheader("Ne tür olaylar bildirildi?")
+        ek_sayfalar.cubuklar(dict(sorted(s["tur"].items(), key=lambda x: -x[1])))
+    with st.expander("Ayrıntılı bilgiler"):
+        x = st.columns(2)
+        x[0].metric("İncelemeye başlanana kadar geçen süre", _sure_metni(s["ilk_inceleme_saat"]))
+        x[1].metric("Kapanana kadar geçen süre", _sure_metni(s["sonuclanma_saat"]))
+        st.caption("Süreler küçükten büyüğe dizilir, tam ortadaki değer yazılır. Böylece çok geç kalmış tek bir bildirim sonucu bozmaz.")
+        st.caption(f"{_tr('Hesaba katılan bildirim sayısı (inceleme / kapanma):')} {s['ilk_inceleme_saat']['n']} / {s['sonuclanma_saat']['n']}")
+        y = st.columns(3)
+        y[0].metric("İsimsiz bildirim", f"{s['anonim']}/{s['toplam']}")
+        y[1].metric("Şaka veya anlamsız sayılan", s["filtrelenen"])
+        y[2].metric("Gerçek (demo olmayan) bildirim", s["gercek"])
+        st.caption("Şaka veya anlamsız sayılan bildirimler karantinada durur, silinmez. Yukarıdaki sayılara dahildir; yalnız yüksek riskli sayısına ve risk puanı grafiğine girmez.")
+        z1, z2 = st.columns(2, gap="large")
+        with z1:
+            st.markdown("**" + _tr("Risk puanı (1 ile 10 arası)") + "**")
+            ek_sayfalar.cubuklar(s["risk_dagilimi"])
+        with z2:
+            st.markdown("**" + _tr("Yalnız metindeki sözlere göre sinyal") + "**")
+            ek_sayfalar.cubuklar(dict(reversed(s["oncelik"].items())))
+        st.caption(f"{_tr('Önceliğini yetkilinin belirlediği bildirim:')} {s['nihai_belirlenen']}. "
+                   + _tr("Diğerlerinde sitenin önerisi sayılır."))
+        st.markdown("**" + _tr("Son 30 günde gelen bildirimler") + "**")
         if s["gunluk"]:
-            gunluk_veri = {}
-            for gun, adet in s["gunluk"]:
-                try:
-                    dt = datetime.strptime(gun, "%Y-%m-%d")
-                    etiket = dt.strftime("%d.%m") if ss.get("dil") != "English" else f"{('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')[dt.month - 1]} {dt.day:02d}"
-                except ValueError:
-                    etiket = gun
-                gunluk_veri[etiket] = adet
-            st.bar_chart(gunluk_veri)
+            bugun, sayi = datetime.now(db.TZ).date(), dict(s["gunluk"])
+            gunler = [bugun - timedelta(days=i) for i in range(30, -1, -1)]
+            st.bar_chart({g.strftime("%d.%m"): sayi.get(g.isoformat(), 0) for g in gunler}, sort=False, height=240)
         else:
             st.caption("Bu dönemde kayıt yok.")
-    st.caption("Süreler kayıt oluşturma ile ilk durum değişikliği / 'Sonuçlandırıldı' arasındaki farktır. "
-               "Yeni anonim kayıtlar dakika ve saniye hassasiyetinde kaydedilir; eski yuvarlanmış kayıtların geçmiş zamanı geriye dönük kesinleştirilemez.")
 
 
 # ================================================== 7. ARAŞTIRMA VE TEST
