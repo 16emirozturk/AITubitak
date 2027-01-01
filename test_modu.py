@@ -159,7 +159,6 @@ def hata_turu(e: BaseException) -> tuple[str, str]:
 def metni_analiz_et(metin: str, form: dict, cfg: dict | None) -> dict:
     """db.bildirim_ekle ile aynı adımlar; hiçbir şey kaydetmez, kimseye haber vermez."""
     analiz = ht.analiz_et(metin)
-    oneri = onc.oncelik_oner(**form, metin_sinyali=analiz.oncelik, kategoriler=analiz.kategoriler)
     maskeli, _ = guvenlik.hassas_veri_maskele(metin)
     kural = risk.analiz_et(maskeli, **form, ht_analiz=analiz)
     llm, hata = None, N_KAPALI
@@ -168,6 +167,7 @@ def metni_analiz_et(metin: str, form: dict, cfg: dict | None) -> dict:
         llm = llm_analiz.analiz_et(maskeli, **form, cfg=cfg, durum=durum)
         hata = "" if llm else hata_nedeni(durum["son_hata"])
     son = risk.analiz_et(maskeli, **form, ht_analiz=analiz, llm=llm) if llm else kural
+    oneri = onc.oncelik_oner(**form, metin_sinyali=analiz.oncelik, kategoriler=analiz.kategoriler, risk_puani=son.puan)
     return {"bulunan": oneri.seviye, "puan": son.puan, "karantina": int(son.spam),
             "kural_puani": kural.puan, "kural_karantina": int(kural.spam),
             "yz_puani": llm.puan if llm else None, "yz_kaynagi": llm.kaynak if llm else "", "yz_hatasi": hata}
@@ -236,8 +236,9 @@ def ozet(satirlar: list[dict]) -> dict:
     g = {k: [s for s in satirlar if s["grup"] == k] for k in GRUPLAR}
     yz = {k: [s for s in g[k] if s["yz_puani"] is not None] for k in g}
 
-    def kural(k):
-        return sum(_one_cikti(s["bulunan"], s["kural_puani"], s["kural_karantina"]) for s in g[k])
+    def kural(k):       # renk yapay zekâ puanıyla yükselmiş olabilir, bu yüzden yalnız kural puanına bakılır. Üç setin A ve B
+        # gruplarında kuralın Turuncu/Kırmızı dediği her metin zaten 7+ puandır (test_v3323 denetler).
+        return sum(_one_cikti("", s["kural_puani"], s["kural_karantina"]) for s in g[k])
 
     return {"denenen": len(satirlar), "yz_kullanilan": sum(bool(s["yz_kaynagi"]) for s in satirlar),
             "adet": {k: len(v) for k, v in g.items()}, "yz_adet": {k: len(v) for k, v in yz.items()},

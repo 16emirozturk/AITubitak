@@ -306,8 +306,6 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
     analiz = ht.analiz_et(aciklama)
     devam_durumu = devam_durumu if devam_durumu in onc.EVET_HAYIR else ""
     acil_destek = acil_destek if acil_destek in onc.EVET_HAYIR else ""
-    oneri = onc.oncelik_oner(olay_turu=olay_turu, tekrar_durumu=tekrar_durumu, devam_durumu=devam_durumu,
-                             acil_destek=acil_destek, metin_sinyali=analiz.oncelik, kategoriler=analiz.kategoriler)
     maskeli_metin, _ = guvenlik.hassas_veri_maskele(aciklama)
     # v3.4/v3.6: anahtar tanımlıysa maskelenmiş metin LLM'e gider. Arka planda çalışıyorsa kayıt ÖNCE yerel
     # analizle hemen yazılır (öğrenci beklemez); sonuç gelince kayıt güncellenir. Hata olursa yerel kurallar kalır.
@@ -319,6 +317,8 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
                                          devam_durumu=devam_durumu, acil_destek=acil_destek, cfg=ai_cfg)
     rs = risk.analiz_et(maskeli_metin, olay_turu=olay_turu, tekrar_durumu=tekrar_durumu,
                         devam_durumu=devam_durumu, acil_destek=acil_destek, ht_analiz=analiz, llm=llm_sonuc)
+    oneri = onc.oncelik_oner(olay_turu=olay_turu, tekrar_durumu=tekrar_durumu, devam_durumu=devam_durumu, acil_destek=acil_destek,
+                             metin_sinyali=analiz.oncelik, kategoriler=analiz.kategoriler, risk_puani=rs.puan)
     ai_kaynagi = AI_BEKLIYOR if arka_plan else (llm_sonuc.kaynak if llm_sonuc else "")
     analiz_etiketi = ("Yerel analiz (yapay zekâ sonucu bekleniyor)" if arka_plan else
                       "Yapay zekâ (LLM) + yerel güvenlik kuralları" if llm_sonuc else "Kural tabanlı analiz")
@@ -381,6 +381,17 @@ def bildirim_ekle(*, olay_turu, ortam, zaman_bilgisi, tekrar_durumu, aciklama,
 MAKS_SORUMLU_UZUNLUGU = 100
 
 
+def _oneri_tazele(conn, takip_no: str, zaman=None) -> None:
+    """Risk puanı veya metin sinyali değişince kayıtlı öncelik önerisini yeniler. Yetkilinin nihai önceliğine dokunmaz."""
+    r = conn.execute("SELECT * FROM bildirimler WHERE takip_no = ?", (takip_no,)).fetchone()
+    oneri = onc.kayit_icin_oneri(dict(r))
+    if oneri.seviye != (r["oncelik_onerisi"] or ""):
+        conn.execute("UPDATE bildirimler SET oncelik_onerisi = ?, oncelik_gerekcesi = ?, oncelik_kural_surumu = ? "
+                     "WHERE takip_no = ?", (oneri.seviye, oneri.gerekce_metni, oneri.surum, takip_no))
+        _islem(conn, takip_no, "Öncelik önerisi güncellendi",
+               f"{r['oncelik_onerisi'] or '—'} → {oneri.seviye}", "Kural tabanlı öneri", zaman)
+
+
 def ai_bekle(zaman_asimi: float = 60) -> None:
     """Arka plandaki yapay zekâ işlerinin bitmesini bekler (testler ve kapatma için)."""
     for t in list(_ai_isler):
@@ -434,6 +445,7 @@ def ai_ek_guncelle(takip_no: str, cfg: dict, ek: str, olay_turu: str, tekrar: st
                 conn.execute("UPDATE bildirimler SET risk_puani = ?, ai_ozet = ?, ai_kaynagi = ? WHERE takip_no = ?",
                              (rs.puan, rs.ozet, kaynak, takip_no))
                 _islem(conn, takip_no, "Risk puanı güncellendi", f"{eski or '—'} → {rs.puan}/10", "Yapay zekâ servisi")
+                _oneri_tazele(conn, takip_no)
             if r["spam_durumu"] == "karantina" and r["spam_nedeni"] != risk.SPAM_NEDENI_YETKILI:
                 conn.execute("UPDATE bildirimler SET spam_durumu = 'serbest' WHERE takip_no = ?", (takip_no,))
                 _islem(conn, takip_no, "Karantinadan çıkarıldı (otomatik)", "Ek bilgiyle anlamlı içerik geldi",
@@ -473,6 +485,7 @@ def ai_guncelle(takip_no: str, cfg: dict, maskeli: str, olay_turu: str, tekrar: 
             conn.execute("UPDATE bildirimler SET risk_puani = ?, ai_ozet = ?, spam_durumu = ?, spam_nedeni = ?, ai_kaynagi = ? "
                          "WHERE takip_no = ?", (rs.puan, rs.ozet, spam_d, spam_n, sonuc.kaynak, takip_no))
             _islem(conn, takip_no, "Risk puanı güncellendi", f"{rs.puan}/10 · {sonuc.kaynak}", "Yapay zekâ servisi")
+            _oneri_tazele(conn, takip_no)
             if spam_d == "karantina" and r["spam_durumu"] != "karantina":
                 _islem(conn, takip_no, "Karantinaya alındı (otomatik)", spam_n, "Yapay zekâ servisi")
             if r["spam_durumu"] == "karantina" and spam_d == "" and not elle:
@@ -1256,14 +1269,7 @@ def ek_bilgi_ekle(girdi: str, metin: str) -> dict:
             conn.execute("UPDATE bildirimler SET spam_durumu = 'serbest' WHERE takip_no = ?", (kod,))
             _islem(conn, kod, "Karantinadan çıkarıldı (otomatik)", "Ek bilgiyle anlamlı içerik geldi",
                    "Kural tabanlı analiz", zaman)
-        yeni_oneri = onc.oncelik_oner(olay_turu=r["olay_turu"], tekrar_durumu=r["tekrar_durumu"],
-                                      devam_durumu=r["devam_durumu"], acil_destek=r["acil_destek"],
-                                      metin_sinyali=oncelik, kategoriler=kat)
-        if yeni_oneri.seviye != (r["oncelik_onerisi"] or ""):
-            conn.execute("UPDATE bildirimler SET oncelik_onerisi = ?, oncelik_gerekcesi = ?, oncelik_kural_surumu = ? "
-                         "WHERE takip_no = ?", (yeni_oneri.seviye, yeni_oneri.gerekce_metni, yeni_oneri.surum, kod))
-            _islem(conn, kod, "Öncelik önerisi güncellendi",
-                   f"{r['oncelik_onerisi'] or '—'} → {yeni_oneri.seviye}", "Kural tabanlı öneri", zaman)
+        _oneri_tazele(conn, kod, zaman)
     _acil_denetlet(kod)
     ai_cfg = llm_analiz.yapilandirma()
     if ai_cfg:
